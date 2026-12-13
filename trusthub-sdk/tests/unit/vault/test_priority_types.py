@@ -25,6 +25,34 @@ def visible(text, *resolvers, method="tokenize_text"):
     return TOKEN.sub(" ", clean)
 
 
+@pytest.mark.parametrize("value", ["529.982.247-25", "012.345.678-90"])
+def test_basic_mode_hides_formatted_cpf(value):
+    text = f"Cliente {value} ligou hoje."
+    resolver = PatternResolver(strict=False)
+    findings = [f for f in resolver.find(text) if f.rule == "cpf"]
+    assert [(text[f.start:f.end], f.kind) for f in findings] == [(value, "GOVID")]
+    assert visible(text, resolver) == "Cliente   ligou hoje."
+
+
+@pytest.mark.parametrize("value", [
+    "529.982.247-24", "123.456.789-00", "111.111.111-11",
+    "222.222.222-22", "000.000.000-00", "100.200.300-40",
+    "0529.982.247-25", "529.982.247-250",
+    "X529.982.247-25", "529.982.247-25X",
+    "529.982.247-25.1", "529.982.247-25-1",
+])
+def test_basic_mode_does_not_guess_cpf(value):
+    text = f"Registro {value}."
+    resolver = PatternResolver(strict=False)
+    assert not any(f.rule == "cpf" for f in resolver.find(text))
+    assert visible(text, resolver) == text
+
+
+def test_basic_mode_keeps_labelled_cpf_detection():
+    text = "CPF: 529.982.247-24"
+    assert "529.982.247-24" not in visible(text, PatternResolver(strict=False))
+
+
 @pytest.mark.parametrize("value, text", [
     ("219-09-9999", "ssn 219-09-9999"),
     ("9999", "last four of her SSN are 9999"),

@@ -70,6 +70,19 @@ def ssn_ok(text: str) -> bool:
     return area not in ("000", "666") and area < "900" and group != "00" and serial != "0000"
 
 
+def cpf_ok(text: str) -> bool:
+    """Validate the two Brazilian CPF check digits, rejecting repeated digits."""
+    digits = [int(c) for c in text if c in "0123456789"]
+    if len(digits) != 11 or len(set(digits)) == 1:
+        return False
+    for length in (9, 10):
+        weights = range(length + 1, 1, -1)
+        total = sum(d * w for d, w in zip(digits[:length], weights, strict=True))
+        if digits[length] != (total * 10 % 11) % 10:
+            return False
+    return True
+
+
 def routing_ok(text: str) -> bool:
     d = [int(c) for c in text if c.isdigit()]
     if len(d) != 9 or not (0 < d[0] * 10 + d[1] <= 12 or 21 <= d[0] * 10 + d[1] <= 32
@@ -282,6 +295,8 @@ PERSONAL_PATTERNS = (
 )
 
 GOVERNMENT_PATTERNS = (
+    _p("GOVID", "cpf",
+       r"(?<![\w.-])[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}(?![\w-]|\.[0-9])", cpf_ok),
     _p("TAXID", "tax-id", _labelled(r"ein|fein|tin|itin|vat|tax(?:payer)?(?: id(?:entification)?)?(?: number)?|p\.? ?iva|partita iva"
                                     r"|abn|acn|gstin?|cuit|rfc|cnpj|siren|siret|ust-?id(?:nr)?|steuernummer|btw|tva|nif",
                                     r"\d{2}-?\d{7}(?!\d)|9\d{2}-?\d{2}-?\d{4}(?!\d)|(?:[A-Z]{2} ?)?\d(?:[ .-]{0,3}\d){6,13}(?!\d)")),
