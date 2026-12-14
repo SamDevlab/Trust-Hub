@@ -24,11 +24,24 @@ class TransformerNER:
         self.pipe = pipeline("token-classification", model=model, tokenizer=tokenizer,
                              aggregation_strategy="simple", device=-1, stride=64)
         self.threshold = threshold
-        self.pipe("Warm-up document without personal data.")
+        probe = "Amelia Finch works at Northwind Robotics in London."
+        prediction = self.pipe(probe)
+        print(json.dumps({"diagnostic": "model_labels",
+                          "id2label": model.config.id2label,
+                          "probe_outputs": [
+                              {"group": str(item["entity_group"]),
+                               "start": int(item["start"]),
+                               "end": int(item["end"]),
+                               "score": float(item["score"])}
+                              for item in prediction]}), flush=True)
+        groups = {"PER", "PERSON", "ORG", "ORGANIZATION"}
+        if not any(str(item["entity_group"]).upper() in groups for item in prediction):
+            raise RuntimeError("NER probe produced no recognized name labels; inspect configuration")
 
     def find(self, text):
         for ent in self.pipe(text):
-            kind = {"PER": "PERSON", "ORG": "ORG"}.get(ent["entity_group"])
+            kind = {"PER": "PERSON", "PERSON": "PERSON", "ORG": "ORG",
+                    "ORGANIZATION": "ORG"}.get(str(ent["entity_group"]).upper())
             if kind and float(ent["score"]) >= self.threshold:
                 yield Finding(int(ent["start"]), int(ent["end"]), kind, self.name)
 
