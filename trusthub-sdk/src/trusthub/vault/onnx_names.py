@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from threading import Lock
-from typing import Protocol
+from typing import Any, Protocol
 
 from trusthub.exceptions import VaultResolverError
 from trusthub.vault.resolvers import Finding
@@ -23,6 +23,34 @@ class _NameEngine(Protocol):
     ) -> Sequence[Mapping[str, object]]: ...
 
 
+class _CheckedEngine:
+    """Reject a chunk before GLiNER can silently truncate its tokens.
+
+    Uses the actual processor and label prompt of the pinned span model.
+    The 512-subtoken cap is specific to the qualified DeBERTa backbone.
+    """
+
+    def __init__(self, model: Any) -> None:
+        self._model = model
+
+    def predict_entities(
+        self, text: str, labels: list[str], *, threshold: float
+    ) -> Sequence[Mapping[str, object]]:
+        processor = self._model.data_processor
+        words = [word for word, _, _ in processor.words_splitter(text)]
+        if len(words) > self._model.config.max_len:
+            raise ValueError("Chunk exceeds model word budget")
+        prepared, _ = processor.prepare_inputs([words], labels)
+        tokenizer = processor.transformer_tokenizer
+        encoded = tokenizer(
+            prepared, is_split_into_words=True, truncation=False, padding=False
+        )
+        limit = min(512, int(tokenizer.model_max_length))
+        if not 0 < limit or len(encoded["input_ids"][0]) > limit:
+            raise ValueError("Chunk exceeds model subtoken budget")
+        return self._model.predict_entities(text, labels, threshold=threshold)
+
+
 def _load_engine(directory: Path, threads: int) -> _NameEngine:
     # Heavy dependencies remain optional and are imported only when requested.
     from gliner import GLiNER
@@ -32,7 +60,7 @@ def _load_engine(directory: Path, threads: int) -> _NameEngine:
     options.intra_op_num_threads = threads
     options.inter_op_num_threads = 1
     options.graph_optimization_level = GraphOptimizationLevel.ORT_ENABLE_ALL
-    return GLiNER.from_pretrained(
+    model = GLiNER.from_pretrained(
         str(directory),
         runtime="onnxruntime",
         onnx_model_file="model.onnx",
@@ -41,6 +69,7 @@ def _load_engine(directory: Path, threads: int) -> _NameEngine:
         local_files_only=True,
         load_tokenizer=True,
     )
+    return _CheckedEngine(model)
 
 
 def _windows(text: str) -> Iterable[tuple[int, str]]:
@@ -63,7 +92,8 @@ class ONNXNameResolver:
     Combine with PatternResolver for other types of sensitive values.
     Recognition is probabilistic; it does not guarantee complete redaction.
     The 96-word windows match the experimental benchmark; unusually fragmented
-    inputs and names crossing window boundaries still require qualification.
+    inputs that exceed the actual model token budget are rejected, not truncated.
+    Names crossing window boundaries still require qualification.
     """
 
     name = "local-onnx-names"
