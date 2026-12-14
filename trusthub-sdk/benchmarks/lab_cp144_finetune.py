@@ -106,3 +106,31 @@ if __name__ == "__main__":
         print(json.dumps({"epoch": epoch, "losses": {k: float(v) for k, v in losses.items()},
                           "validation": measure(nlp, validation),
                           "exact_spans": exact_metrics(nlp, validation)}), flush=True)
+
+    # Keep the unadapted model as a second independent candidate generator.
+    original = spacy.load("en_core_web_md", enable=["tok2vec", "ner"])
+    rules = PatternResolver(DEFAULT_PATTERNS + AMOUNT_PATTERNS, strict=True)
+
+    class ConservativeFallback:
+        name = "lab-original-fallback"
+
+        def find(self, text):
+            # Prefer complete multi-token names, rather than every isolated
+            # capitalized word. This is a fixed heuristic, not a name list.
+            for ent in original(text).ents:
+                if ent.label_ not in ("PERSON", "ORG"):
+                    continue
+                words = [word for word in ent if word.is_alpha]
+                if len(words) >= 2 and all(
+                    word.is_title or word.is_upper or word.lower_ in
+                    {"of", "the", "and", "de", "van", "von"} for word in words
+                ):
+                    yield Finding(ent.start_char, ent.end_char, ent.label_, self.name)
+
+        def classify_fields(self, paths):
+            return {}
+
+    for mode, extra in [("union", LocalNER(original)),
+                        ("conservative", ConservativeFallback())]:
+        print(json.dumps({"hybrid": mode, "validation": report(
+            evaluate(validation, [rules, LocalNER(nlp), extra]))}), flush=True)
