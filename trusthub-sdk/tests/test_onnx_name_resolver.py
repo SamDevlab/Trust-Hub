@@ -3,7 +3,7 @@ import pytest
 
 from trusthub.exceptions import VaultResolverError
 from trusthub.vault import SemanticTokenizer, TokenVault
-from trusthub.vault.onnx_names import ONNXNameResolver, _windows
+from trusthub.vault.onnx_names import ONNXNameResolver, _CheckedEngine, _windows
 from trusthub.vault.tokens import TOKEN
 
 
@@ -107,3 +107,62 @@ def test_invalid_configuration(local_model, threads, threshold):
     path, _ = local_model
     with pytest.raises(ValueError):
         ONNXNameResolver(path, threads=threads, threshold=threshold)
+
+
+class FakeTokenizer:
+    model_max_length = 512
+
+    def __init__(self, count):
+        self.count = count
+
+    def __call__(self, prepared, **kwargs):
+        assert kwargs["truncation"] is False
+        assert prepared[0][:2] == ["person", "organization"]
+        return {"input_ids": [[1] * self.count]}
+
+
+class FakeSpanModel:
+    def __init__(self, words, subtokens, max_len=384):
+        from types import SimpleNamespace
+
+        self.config = SimpleNamespace(max_len=max_len)
+        self.data_processor = SimpleNamespace(
+            words_splitter=lambda text: [(word, 0, len(word)) for word in words],
+            prepare_inputs=lambda rows, labels: ([labels + rows[0]], [len(labels)]),
+            transformer_tokenizer=FakeTokenizer(subtokens),
+        )
+        self.calls = 0
+
+    def predict_entities(self, text, labels, *, threshold):
+        self.calls += 1
+        return []
+
+
+@pytest.mark.parametrize("words,subtokens,max_len", [
+    (385, 400, 384),
+    (1, 513, 384),
+    (96, 600, 384),
+])
+def test_budget_overflow_never_reaches_model(words, subtokens, max_len):
+    model = FakeSpanModel(["a"] * words, subtokens, max_len)
+    with pytest.raises(ValueError, match="budget"):
+        _CheckedEngine(model).predict_entities("x", ["person", "organization"], threshold=0.4)
+    assert model.calls == 0
+
+
+def test_exact_budget_is_allowed():
+    model = FakeSpanModel(["a"] * 384, 512)
+    assert _CheckedEngine(model).predict_entities(
+        "x", ["person", "organization"], threshold=0.4
+    ) == []
+    assert model.calls == 1
+
+
+def test_overflow_aborts_tokenizer_without_returning_partial_output(local_model):
+    path, _ = local_model
+    resolver = ONNXNameResolver(path)
+    model = FakeSpanModel(["a"], 513)
+    resolver._engine = _CheckedEngine(model)
+    with pytest.raises(VaultResolverError, match="Local ONNX name detection failed"):
+        SemanticTokenizer(TokenVault(), [resolver]).tokenize("Private information")
+    assert model.calls == 0
