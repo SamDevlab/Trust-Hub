@@ -1,0 +1,26 @@
+name: Lab SDK full regression
+on:
+  push:
+    branches: [lab/cp154-sdk-regression]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: pip install -e "./trusthub-sdk[gateway,dev]" pip-audit
+      - run: python -m pip check
+      - run: pytest tests --ignore=tests/e2e -q
+        working-directory: trusthub-sdk
+      - run: python examples/trust_vault.py
+        working-directory: trusthub-sdk
+      - run: pip-audit --skip-editable
+      - run: python -m ruff check src/trusthub/vault/onnx_names.py tests/test_onnx_name_resolver.py
+        working-directory: trusthub-sdk
