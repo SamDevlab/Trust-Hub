@@ -98,7 +98,7 @@ def selftest():
     assert a["legacy_hidden"] == 1 and a["fully_hidden"] == 0
     b = probe("Amelia Finch called.", ["Amelia Finch"], [(0,6),(7,12)])
     assert b["fully_hidden"] == 1 and b["extra_nonspace_chars"] == 0
-    c = probe("Amelia Finch called.", ["Amelia Finch"], [(0,18)])
+    c = probe("Amelia Finch called.", ["Amelia Finch"], [(0,len("Amelia Finch called"))])
     assert c["fully_hidden"] == 1 and c["extra_nonspace_chars"] == 6
     d = probe("Ordinary text.", [], [(0,8)])
     assert d["clean_docs"] == 1 and d["changed_clean_docs"] == 1
