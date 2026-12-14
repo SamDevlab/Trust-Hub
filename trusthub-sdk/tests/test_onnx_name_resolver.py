@@ -23,7 +23,7 @@ class Engine:
         for name, label in (("Amelia Finch", "person"), ("Northwind Robotics", "organization")):
             start = text.find(name)
             if start >= 0:
-                out.append({"label":  label, "start":  start, "end":  start + len(name), "text":  name})
+                out.append({"label": label, "start": start, "end": start + len(name), "text": name})
         return out
 
 
