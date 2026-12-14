@@ -1,0 +1,158 @@
+name: Lab resumable portable model transfer
+on:
+  push:
+    branches: [lab/cp158-portable-chunks]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  split:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp158-source
+      - name: Verify model and package into independently retrievable parts
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,tarfile
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          src = root/"cp158-source"
+          model = src/"ort-embedding16"
+          def digest(p):
+              with p.open("rb") as stream:
+                  return hashlib.file_digest(stream,"sha256").hexdigest()
+          hashes = json.loads((model/"sha256.json").read_text())
+          assert hashes == {str(p.relative_to(model)):digest(p) for p in model.rglob("*") if p.is_file() and p.name!="sha256.json"}
+          archive=root/"portable.tar"
+          with tarfile.open(archive,"w") as tar:
+              for path in sorted(src.iterdir()):
+                  tar.add(path,arcname=path.name)
+          out=root/"cp158-parts"
+          out.mkdir()
+          parts=[]
+          with archive.open("rb") as stream:
+              while chunk:=stream.read(32*1024*1024):
+                  part=out/f"part-{len(parts):02}"
+                  part.write_bytes(chunk)
+                  parts.append({"name":part.name,"bytes":len(chunk),"sha256":digest(part)})
+          assert len(parts)==15, len(parts)
+          (out/"transfer-manifest.json").write_text(json.dumps({"source_run":49416644797,"source_artifact":16819519061,"archive_bytes":archive.stat().st_size,"archive_sha256":digest(archive),"parts":parts},indent=2))
+          print(json.dumps({"part_count":len(parts),"archive_bytes":archive.stat().st_size,"archive_sha256":digest(archive)}))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-manifest
+          path: ${{ runner.temp }}/cp158-parts/transfer-manifest.json
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-00
+          path: ${{ runner.temp }}/cp158-parts/part-00
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-01
+          path: ${{ runner.temp }}/cp158-parts/part-01
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-02
+          path: ${{ runner.temp }}/cp158-parts/part-02
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-03
+          path: ${{ runner.temp }}/cp158-parts/part-03
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-04
+          path: ${{ runner.temp }}/cp158-parts/part-04
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-05
+          path: ${{ runner.temp }}/cp158-parts/part-05
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-06
+          path: ${{ runner.temp }}/cp158-parts/part-06
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-07
+          path: ${{ runner.temp }}/cp158-parts/part-07
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-08
+          path: ${{ runner.temp }}/cp158-parts/part-08
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-09
+          path: ${{ runner.temp }}/cp158-parts/part-09
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-10
+          path: ${{ runner.temp }}/cp158-parts/part-10
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-11
+          path: ${{ runner.temp }}/cp158-parts/part-11
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-12
+          path: ${{ runner.temp }}/cp158-parts/part-12
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-13
+          path: ${{ runner.temp }}/cp158-parts/part-13
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp158-part-14
+          path: ${{ runner.temp }}/cp158-parts/part-14
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
