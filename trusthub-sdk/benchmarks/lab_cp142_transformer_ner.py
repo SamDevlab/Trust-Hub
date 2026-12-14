@@ -20,6 +20,17 @@ class TransformerNER:
                                                  trust_remote_code=False)
         model = AutoModelForTokenClassification.from_pretrained(
             path, local_files_only=True, use_safetensors=True, trust_remote_code=False)
+        # The pinned weight revision predates the upstream B/I/O config fix:
+        # https://huggingface.co/dslim/distilbert-NER/commit/9fb26d15f1bed09a085123d793eb2480f16b09cd
+        labels = ["O", "B-PER", "I-PER", "B-ORG", "I-ORG",
+                  "B-LOC", "I-LOC", "B-MISC", "I-MISC"]
+        expected = dict(enumerate(labels))
+        generic = {i: f"LABEL_{i}" for i in range(len(labels))}
+        if model.config.id2label == generic:
+            model.config.id2label = expected
+            model.config.label2id = {label: i for i, label in expected.items()}
+        elif model.config.id2label != expected:
+            raise RuntimeError("Unexpected label mapping; refusing to guess")
         model.eval()
         self.pipe = pipeline("token-classification", model=model, tokenizer=tokenizer,
                              aggregation_strategy="simple", device=-1, stride=64)
@@ -34,9 +45,10 @@ class TransformerNER:
                                "end": int(item["end"]),
                                "score": float(item["score"])}
                               for item in prediction]}), flush=True)
-        groups = {"PER", "PERSON", "ORG", "ORGANIZATION"}
-        if not any(str(item["entity_group"]).upper() in groups for item in prediction):
-            raise RuntimeError("NER probe produced no recognized name labels; inspect configuration")
+        actual = {(str(item["entity_group"]).upper(), int(item["start"]), int(item["end"]))
+                  for item in prediction}
+        if not {("PER", 0, 12), ("ORG", 22, 40)} <= actual:
+            raise RuntimeError("NER probe did not recover complete person and organization spans")
 
     def find(self, text):
         for ent in self.pipe(text):
