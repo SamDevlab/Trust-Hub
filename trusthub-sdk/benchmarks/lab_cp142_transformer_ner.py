@@ -45,17 +45,29 @@ class TransformerNER:
                                "end": int(item["end"]),
                                "score": float(item["score"])}
                               for item in prediction]}), flush=True)
-        actual = {(str(item["entity_group"]).upper(), int(item["start"]), int(item["end"]))
-                  for item in prediction}
-        if not {("PER", 0, 12), ("ORG", 22, 40)} <= actual:
+        actual = {(item.kind, item.start, item.end) for item in self.spans(prediction)}
+        if not {("PERSON", 0, 12), ("ORG", 22, 40)} <= actual:
             raise RuntimeError("NER probe did not recover complete person and organization spans")
 
-    def find(self, text):
-        for ent in self.pipe(text):
+    def spans(self, prediction):
+        merged = []
+        for ent in sorted(prediction, key=lambda e: (e["start"], e["end"])):
             kind = {"PER": "PERSON", "PERSON": "PERSON", "ORG": "ORG",
                     "ORGANIZATION": "ORG"}.get(str(ent["entity_group"]).upper())
-            if kind and float(ent["score"]) >= self.threshold:
-                yield Finding(int(ent["start"]), int(ent["end"]), kind, self.name)
+            if not kind or float(ent["score"]) < self.threshold:
+                continue
+            start, end = int(ent["start"]), int(ent["end"])
+            # A model may split one word into adjacent BIO chunks.
+            # Join touching or overlapping same-kind spans, never bridge a gap.
+            if merged and merged[-1].kind == kind and start <= merged[-1].end:
+                previous = merged.pop()
+                merged.append(Finding(previous.start, max(previous.end, end), kind, self.name))
+            else:
+                merged.append(Finding(start, end, kind, self.name))
+        return merged
+
+    def find(self, text):
+        yield from self.spans(self.pipe(text))
 
     def classify_fields(self, paths):
         return {}
