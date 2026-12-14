@@ -103,6 +103,6 @@ if __name__ == "__main__":
                 examples = [Example.from_dict(nlp.make_doc(text), {"entities": spans})
                             for text, spans in batch]
                 nlp.update(examples, sgd=optimizer, drop=0.15, losses=losses)
-        print(json.dumps({"epoch": epoch, "losses": losses,
+        print(json.dumps({"epoch": epoch, "losses": {k: float(v) for k, v in losses.items()},
                           "validation": measure(nlp, validation),
                           "exact_spans": exact_metrics(nlp, validation)}), flush=True)
