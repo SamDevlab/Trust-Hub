@@ -1,0 +1,63 @@
+name: Lab direct ONNX inference parity
+on:
+  push:
+    branches: [lab/cp160-direct-ort]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp160-artifact
+      - name: Install separate audited environments
+        run: |
+          python -m venv "$RUNNER_TEMP/ref"
+          python -m venv "$RUNNER_TEMP/direct"
+          "$RUNNER_TEMP/ref/bin/python" -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          "$RUNNER_TEMP/ref/bin/python" -m pip install -e ./trusthub-sdk gliner==0.2.30 onnxruntime==1.32.0 transformers==5.22.2 tokenizers==0.23.3 numpy==2.5.5 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e ./trusthub-sdk onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          for env in ref direct; do
+            "$RUNNER_TEMP/$env/bin/python" -m pip check
+            "$RUNNER_TEMP/$env/bin/python" -m pip_audit --skip-editable
+          done
+          printf 'torch==2.15.0\n' > "$RUNNER_TEMP/torch.txt"
+          "$RUNNER_TEMP/ref/bin/python" -m pip_audit --no-deps --disable-pip -r "$RUNNER_TEMP/torch.txt"
+      - name: Compare all development documents in fresh processes
+        working-directory: trusthub-sdk
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/ref/bin/python" benchmarks/lab_cp160_parity.py reference "$RUNNER_TEMP/cp160-artifact/ort-embedding16" | tee "$RUNNER_TEMP/ref.jsonl"
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp160_parity.py direct "$RUNNER_TEMP/cp160-artifact/ort-embedding16" | tee "$RUNNER_TEMP/direct.jsonl"
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          def read(name):
+              return next(json.loads(line) for line in (root/name).read_text().splitlines() if line.startswith('{"mode":'))
+          a,b=read("ref.jsonl"),read("direct.jsonl")
+          assert a["torch_loaded"] and not b["torch_loaded"]
+          for key in ("documents","inputs_sha256","findings_sha256","metrics","extra_values"):
+              assert a[key]==b[key], key
+          print(json.dumps({"exact_parity":True,"memory_saved_mib":round(a["peak_rss_mib"]-b["peak_rss_mib"],2),"mean_saved_ms":round(a["mean_ms"]-b["mean_ms"],3)}))
+          PY
