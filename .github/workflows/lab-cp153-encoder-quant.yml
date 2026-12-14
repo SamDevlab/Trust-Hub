@@ -1,0 +1,91 @@
+name: Lab encoder-only INT8
+on:
+  push:
+    branches: [lab/cp153-encoder-quant]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e './trusthub-sdk[dev]' gliner==0.2.30
+      - run: python -m pip install onnx==1.23.2 onnxruntime==1.32.0 onnxscript==0.7.2
+      - run: python -m pip check
+      - run: python -m pytest -q tests/test_onnx_name_resolver.py
+        working-directory: trusthub-sdk
+      - run: python -m ruff check src/trusthub/vault/onnx_names.py tests/test_onnx_name_resolver.py
+        working-directory: trusthub-sdk
+      - name: Download pinned safe model files
+        run: |
+          echo "GLINER_MODEL_PATH=$RUNNER_TEMP/gliner" >> "$GITHUB_ENV"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
+          path = Path(os.environ["RUNNER_TEMP"]) / "gliner"
+          snapshot_download("gliner-community/gliner_small-v2.5",
+                            revision="f227d3cd637bd4e6757ae143935316d062393341",
+                            local_dir=path,
+                            allow_patterns=["*.json","spm.model","model.fp16.safetensors"])
+          (path / "model.safetensors").symlink_to("model.fp16.safetensors")
+          import json
+          config_path = path / "gliner_config.json"
+          config = json.loads(config_path.read_text())
+          assert config["model_name"] == "microsoft/deberta-v3-small", config["model_name"]
+          backbone = path.parent / "deberta-config"
+          snapshot_download(config["model_name"],
+                            revision="46ce5f55e810bc6c5587ab74e153b76caaa55d98",
+                            local_dir=backbone,
+                            allow_patterns=["config.json","tokenizer_config.json","spm.model"])
+          config["model_name"] = str(backbone)
+          config_path.write_text(json.dumps(config))
+          assert not list(backbone.glob("*.bin"))
+          assert (backbone / "config.json").is_file()
+          PY
+      - name: Offline inference on development documents
+        working-directory: trusthub-sdk
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        shell: bash
+        run: |
+          set -o pipefail
+          python benchmarks/lab_cp150_onnx_runtime.py export
+          python benchmarks/lab_cp153_encoder_quant.py reference --split abc | tee "$RUNNER_TEMP/reference.jsonl"
+          for layers in 2 4 6; do
+            python benchmarks/lab_cp153_encoder_quant.py prepare --layers "$layers"
+            python benchmarks/lab_cp153_encoder_quant.py selective-int8 --layers "$layers" --split abc | tee "$RUNNER_TEMP/encoder-$layers.jsonl"
+          done
+          python - <<'PY'
+          import os, json, subprocess
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          def load(name):
+              return next(json.loads(line) for line in (root / name).read_text().splitlines() if line.startswith('{"backend":'))
+          ref = load("reference.jsonl")["metrics"]
+          eligible = []
+          for n in (2,4,6):
+              m = load(f"encoder-{n}.jsonl")["metrics"]
+              if m["full_recall_pct"] >= 95 and m["extra_values"] <= ref["extra_values"]:
+                  eligible.append((m["mean_ms"],n))
+          print(json.dumps({"qualified":eligible}),flush=True)
+          subprocess.run(["python","benchmarks/lab_cp153_encoder_quant.py","reference","--split","d"],check=True)
+          if eligible:
+              n = min(eligible)[1]
+              print(json.dumps({"selected_layers":n}),flush=True)
+              subprocess.run(["python","benchmarks/lab_cp153_encoder_quant.py","selective-int8","--layers",str(n),"--split","d"],check=True)
+          PY
