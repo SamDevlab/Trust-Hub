@@ -1,0 +1,99 @@
+name: Lab portable CPU model artifact
+on:
+  push:
+    branches: [lab/cp156-portable-model]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e './trusthub-sdk[gateway,dev]' gliner==0.2.30 pip-audit
+      - run: python -m pip install onnx==1.23.2 onnxruntime==1.32.0 onnxscript==0.7.2
+      - run: python -m pip check
+      - run: python -m pytest -q tests/test_onnx_name_resolver.py
+        working-directory: trusthub-sdk
+      - run: python -m ruff check src/trusthub/vault/onnx_names.py tests/test_onnx_name_resolver.py
+        working-directory: trusthub-sdk
+      - name: Download pinned safe model files
+        run: |
+          echo "GLINER_MODEL_PATH=$RUNNER_TEMP/gliner" >> "$GITHUB_ENV"
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
+          path = Path(os.environ["RUNNER_TEMP"]) / "gliner"
+          snapshot_download("gliner-community/gliner_small-v2.5",
+                            revision="f227d3cd637bd4e6757ae143935316d062393341",
+                            local_dir=path,
+                            allow_patterns=["*.json","spm.model","model.fp16.safetensors"])
+          (path / "model.safetensors").symlink_to("model.fp16.safetensors")
+          import json
+          config_path = path / "gliner_config.json"
+          config = json.loads(config_path.read_text())
+          assert config["model_name"] == "microsoft/deberta-v3-small", config["model_name"]
+          backbone = path.parent / "deberta-config"
+          snapshot_download(config["model_name"],
+                            revision="46ce5f55e810bc6c5587ab74e153b76caaa55d98",
+                            local_dir=backbone,
+                            allow_patterns=["config.json","tokenizer_config.json","spm.model"])
+          config["model_name"] = str(backbone)
+          config_path.write_text(json.dumps(config))
+          assert not list(backbone.glob("*.bin"))
+          assert (backbone / "config.json").is_file()
+          PY
+      - name: Offline inference on development documents
+        working-directory: trusthub-sdk
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          python benchmarks/lab_cp150_onnx_runtime.py export
+          set -o pipefail
+          python benchmarks/lab_cp154_embedding_storage.py prepare
+          mkdir "$RUNNER_TEMP/portable"
+          mv "$RUNNER_TEMP/ort-embedding16" "$RUNNER_TEMP/portable/ort-embedding16"
+          # Check that no original model or backbone path is needed after export.
+          mv "$RUNNER_TEMP/deberta-config" "$RUNNER_TEMP/deberta-config-moved"
+          mv "$RUNNER_TEMP/gliner" "$RUNNER_TEMP/gliner-moved"
+          python benchmarks/lab_cp155_official.py --artifact "$RUNNER_TEMP/portable/ort-embedding16"
+      - name: Package only the validated runtime files
+        run: |
+          ls -lh "$RUNNER_TEMP/portable/ort-embedding16"
+          python -m pip freeze > "$RUNNER_TEMP/portable/requirements-resolved.txt"
+          cp LICENSE "$RUNNER_TEMP/portable/SDK-LICENSE"
+          cat > "$RUNNER_TEMP/portable/MODEL-PROVENANCE.txt" <<'EOF'
+          Development artifact for local CPU qualification.
+          GLiNER Small v2.5: gliner-community/gliner_small-v2.5
+          Revision: f227d3cd637bd4e6757ae143935316d062393341
+          Backbone configuration: microsoft/deberta-v3-small
+          Revision: 46ce5f55e810bc6c5587ab74e153b76caaa55d98
+          Export: gliner 0.2.30, torch 2.15.0 CPU, onnxruntime 1.32.0.
+          Transformation: vocabulary embedding FP16 storage with exact round-trip check;
+          selected rows cast back to FP32 before arithmetic.
+          Source model license: Apache-2.0; source model cards:
+          https://huggingface.co/gliner-community/gliner_small-v2.5
+          https://huggingface.co/microsoft/deberta-v3-small
+          No benchmark documents or predictions are included.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          path: ${{ runner.temp }}/portable/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
