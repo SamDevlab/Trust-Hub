@@ -46,7 +46,7 @@ class _CheckedEngine:
             prepared, is_split_into_words=True, truncation=False, padding=False
         )
         limit = min(512, int(tokenizer.model_max_length))
-        if not 0 < limit or len(encoded["input_ids"][0]) > limit:
+        if limit <= 0 or len(encoded["input_ids"][0]) > limit:
             raise ValueError("Chunk exceeds model subtoken budget")
         return self._model.predict_entities(text, labels, threshold=threshold)
 
