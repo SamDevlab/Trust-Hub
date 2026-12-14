@@ -1,0 +1,68 @@
+name: Lab paired Qwen reference pilot
+on:
+  push:
+    branches: [lab/cp157-qwen-paired-pilot]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  onnx:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp157-artifact
+      - run: python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e './trusthub-sdk' gliner==0.2.30 onnx==1.23.2 onnxruntime==1.32.0 transformers==5.22.2 'filelock>=4.3.0' 'setuptools>=84.1.0'
+      - run: python -m pip check
+      - run: python benchmarks/lab_cp157_qwen_pilot.py onnx
+        working-directory: trusthub-sdk
+        env:
+          PILOT_ARTIFACT: ${{ runner.temp }}/cp157-artifact
+  qwen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e './trusthub-sdk[gateway]'
+      - run: python -m pip check
+      - name: Start isolated local CPU reference
+        run: |
+          docker run -d --name cp157-ollama -p 127.0.0.1:11434:11434 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.13.5
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:11434/api/version; then break; fi
+            sleep 1
+          done
+          docker exec cp157-ollama ollama pull qwen2.5:7b
+          curl --fail --silent http://127.0.0.1:11434/api/tags | python -c 'import json,sys; m=next(x for x in json.load(sys.stdin)["models"] if x["name"]=="qwen2.5:7b"); print(m["digest"]); assert m["digest"].startswith("845dbda0ea48")'
+          docker inspect --format '{{.Image}}' cp157-ollama
+          docker stats --no-stream cp157-ollama
+      - name: Fixed four-document pilot
+        working-directory: trusthub-sdk
+        run: python benchmarks/lab_cp157_qwen_pilot.py qwen
+      - name: Stop local reference
+        if: always()
+        run: docker rm -f cp157-ollama || true
