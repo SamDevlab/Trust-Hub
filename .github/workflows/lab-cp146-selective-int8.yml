@@ -1,0 +1,45 @@
+name: Lab selective INT8 coverage
+on:
+  push:
+    branches: [lab/cp146-selective-int8]
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e ./trusthub-sdk 'spacy==3.8.21' 'transformers==4.57.6'
+      - run: python -m pip install https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl
+      - run: python -m pip check
+      - name: Configure model directory
+        run: echo "NER_MODEL_PATH=$RUNNER_TEMP/distilbert-ner" >> "$GITHUB_ENV"
+      - name: Download pinned model weights
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import snapshot_download
+          snapshot_download("dslim/distilbert-NER",
+                            revision="631d512fd898432681c70674472c419ff7be05fd",
+                            local_dir=os.environ["NER_MODEL_PATH"],
+                            allow_patterns=["*.json", "vocab.txt", "model.safetensors"])
+          PY
+      - name: Measure development sets offline
+        working-directory: trusthub-sdk
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: python benchmarks/lab_cp146_selective_int8.py
