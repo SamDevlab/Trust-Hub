@@ -22,30 +22,30 @@ Job 152434147276; source commit 3f89cf261d8d94a6ad3b95e993cb4d4fb6f32cde.
 All three passed the development retention target; reference_comparison
 was null in all three reports. The canceled earlier run is not evidence.
 
-### Matched normal-case comparison: partial
+### Matched normal-case comparison: complete
 
 CP197: https://github.com/SamDevlab/Trust-Hub/actions/runs/49515079245
 CP200: https://github.com/SamDevlab/Trust-Hub/actions/runs/49518053519
 
-Eight completed Qwen shards (3,13,23,33,43,53,63,73). The corresponding
-CP200 records were joined by shard ID and exact canonical input SHA-256.
-32 documents, 138 labels, 1,907 annotated nonspace characters.
-Two reference shards (83,93) still in progress at the time of extraction.
+All ten shards completed; 40 documents, 175 labels, 2,455 annotated
+nonspace characters. Candidate rows joined by shard ID and exact input
+SHA-256. The aggregate reference job succeeded (152464881251).
 
 | Candidate / policy | Official hidden | Fully hidden | Extra values | Extra nonspace characters |
 |---|---:|---:|---:|---:|
-| Qwen2.5:7b / default | 128/138 | 127 | 46 | 654 |
-| Compact / default | 116/138 | 111 | 21 | 533 |
-| Compact / strict | 137/138 | 133 | 71 | 877 |
-| Compact / strict-amount | 137/138 | 133 | 88 | 980 |
-| GLiNER / default | 110/138 | 108 | 19 | 164 |
-| GLiNER / strict | 138/138 | 134 | 69 | 508 |
-| GLiNER / strict-amount | 138/138 | 134 | 86 | 611 |
+| Qwen2.5:7b / default | 165/175 | 164 | 60 | 886 |
+| Compact / default | 152/175 | 147 | 26 | 622 |
+| Compact / strict | 174/175 | 170 | 95 | 1133 |
+| Compact / strict-amount | 174/175 | 170 | 114 | 1246 |
+| GLiNER / default | 146/175 | 144 | 26 | 219 |
+| GLiNER / strict | 175/175 | 171 | 95 | 733 |
+| GLiNER / strict-amount | 175/175 | 171 | 114 | 846 |
 
-No frozen candidate in this partial comparison meets both normal coverage
-and extra-value constraints. Do not use the reference sample to tune
-thresholds or select individual examples. The character metric is
-supplementary, and policy differences are explicitly disclosed.
+GLiNER/strict protects more values and hides fewer ordinary nonspace
+characters than Qwen, but hides 35 more unnecessary values. None of the
+six frozen candidates satisfies both count and character comparisons and
+normal coverage. Do not retune on these reference documents.
+The exact adjudication metric is for the maintainer to confirm.
 
 ### CP204 cross-fitted auxiliary classifier
 
