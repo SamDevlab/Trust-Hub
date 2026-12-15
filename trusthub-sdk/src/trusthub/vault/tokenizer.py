@@ -258,6 +258,24 @@ def _without_overlaps(
     When two findings partly overlap, the rest of the other one is still replaced, so an
     overlap never leaves part of a value in the clear.
     """
+    # Exact identifier patterns vouch for punctuation within their spans.
+    # Keep the original finding priority, but do not discard those marks
+    # when an overlapping finding splits the value into pieces.
+    exact_rules = {
+        ("EMAIL", "email"),
+        ("PHONE", "phone"),
+        ("PHONE", "phone-international"),
+        ("IP", "ipv4"),
+        ("IP", "ipv6"),
+        ("GOVID", "cpf"),
+        ("CARD", "card-number"),
+        ("IBAN", "iban"),
+        ("SSN", "ssn"),
+    }
+    exact = bytearray(len(text))
+    for f in findings:
+        if (f.kind, f.rule) in exact_rules:
+            exact[f.start:f.end] = b"\1" * (f.end - f.start)
     covered = bytearray(len(text))
     for start, end in taken:
         covered[start:end] = b"\1" * (end - start)
@@ -269,9 +287,9 @@ def _without_overlaps(
             end = f.end if end == -1 else end
             covered[start:end] = b"\1" * (end - start)
             if (start, end) != (f.start, f.end):  # leave the marks between two values
-                while start < end and not text[start].isalnum():
+                while start < end and not (text[start].isalnum() or exact[start]):
                     start += 1
-                while end > start and not text[end - 1].isalnum():
+                while end > start and not (text[end - 1].isalnum() or exact[end - 1]):
                     end -= 1
             if start < end:
                 kept.append(Finding(start, end, f.kind, f.rule))
