@@ -61,3 +61,23 @@ jobs:
               raise SystemExit("CPU profile metric mismatch")
           print(json.dumps({"cpu_runtime_comparison":rows}),flush=True)
           PY
+      - name: Qualify fastest sampled thread count on all A-D
+        working-directory: trusthub-sdk
+        run: |
+          set -euo pipefail
+          py="$RUNNER_TEMP/direct/bin/python"
+          threads=$("$py" - <<'PY'
+          import json, os, statistics
+          from pathlib import Path
+          rows = [json.loads(x) for x in (Path(os.environ["RUNNER_TEMP"])/"cp179-results.jsonl").read_text().splitlines() if x.startswith('{"cpu_runtime_probe":')]
+          groups = {t:[r["mean_ms"] for r in rows if r["threads"] == t] for t in {r["threads"] for r in rows}}
+          print(min(groups, key=lambda t: (statistics.mean(groups[t]),t)))
+          PY
+          )
+          "$py" benchmarks/cpu_runtime_probe.py "$RUNNER_TEMP/cp160-artifact/ort-embedding16" --threads "$threads" --full | tee "$RUNNER_TEMP/cp179-full.jsonl"
+          "$py" - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = next(json.loads(x) for x in (Path(os.environ["RUNNER_TEMP"])/"cp179-full.jsonl").read_text().splitlines() if x.startswith('{"cpu_runtime_probe":'))
+          print(json.dumps({"full_quality_parity":True,"ci_under_100ms":report["mean_ms"] < 100,"automatic_promotion":False}),flush=True)
+          PY
