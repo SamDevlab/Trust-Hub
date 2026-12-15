@@ -96,7 +96,7 @@ def main():
         "mean_ms":statistics.mean(times),"p95_ms":statistics.quantiles(times,n=100)[94] if len(times)>1 else times[0],
         "fully_hidden_name_percent":100*totals["names_fully_hidden"]/totals["names_total"],
         "machine":platform.machine(),"threads":args.threads,
-        "development_only":args.corpus is None},flush=True))
+        "development_only":args.corpus is None}),flush=True)
 
 
 if __name__ == "__main__":
