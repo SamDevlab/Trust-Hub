@@ -1,0 +1,49 @@
+name: Lab CP189 frozen consensus qualification
+on:
+  push:
+    branches: [lab/cp189-frozen-consensus-check]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  refinement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HF_HUB_OFFLINE: '0'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Install minimal audited environment
+        run: |
+          python -m venv "$RUNNER_TEMP/direct"
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip check
+          "$RUNNER_TEMP/direct/bin/python" -m pip_audit --skip-editable
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import importlib.util
+          for name in ("torch", "transformers", "gliner"):
+              if importlib.util.find_spec(name) is not None:
+                  raise SystemExit("Unexpected dependency: " + name)
+          PY
+      - name: Prepare pinned public model files
+        working-directory: trusthub-sdk
+        run: |
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/compact_calibration_probe.py prepare "$RUNNER_TEMP/compact-ner"
+      - name: Verify frozen model quality and exact paired Qwen inputs
+        working-directory: trusthub-sdk
+        env:
+          HF_HUB_OFFLINE: '1'
+        run: |
+          "$RUNNER_TEMP/direct/bin/python" -m py_compile benchmarks/consensus_qualification.py
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/consensus_qualification.py "$RUNNER_TEMP/compact-ner"
