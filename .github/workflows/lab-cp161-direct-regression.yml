@@ -1,0 +1,75 @@
+name: Lab minimal ONNX SDK regression
+on:
+  push:
+    branches: [lab/cp161-direct-regression]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp160-artifact
+      - name: Install minimal audited environment
+        run: |
+          python -m venv "$RUNNER_TEMP/direct"
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip check
+          "$RUNNER_TEMP/direct/bin/python" -m pip_audit --skip-editable
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import importlib.util
+          for name in ("torch", "transformers", "gliner"):
+              if importlib.util.find_spec(name) is not None:
+                  raise SystemExit("Unexpected dependency: " + name)
+          PY
+      - name: SDK regression (excluding gateway E2E)
+        working-directory: trusthub-sdk
+        run: |
+          "$RUNNER_TEMP/direct/bin/python" -m pytest -q tests --ignore=tests/e2e
+          "$RUNNER_TEMP/direct/bin/python" -m ruff check src/trusthub/vault/onnx_names.py tests/test_onnx_name_resolver.py
+          "$RUNNER_TEMP/direct/bin/python" examples/trust_vault.py
+      - name: Recheck CP160 detection and input digests
+        working-directory: trusthub-sdk
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp160_parity.py direct "$RUNNER_TEMP/cp160-artifact/ort-embedding16" | tee "$RUNNER_TEMP/direct.jsonl"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          report = next(json.loads(line) for line in
+              (Path(os.environ["RUNNER_TEMP"])/"direct.jsonl").read_text().splitlines()
+              if line.startswith('{"mode":'))
+          expected = {
+              "documents": 400,
+              "inputs_sha256": "fa0107ddd32f90fb5cbd2925ad4f89f231b3d31758571e1c39834838608d8f31",
+              "findings_sha256": "e26e3bc71ce55beb8d9a070f29fada9ee7679291e90725afa9f0c7132d62176f",
+              "extra_values": 1073,
+              "torch_loaded": False,
+          }
+          for key, value in expected.items():
+              if report[key] != value:
+                  raise SystemExit("CP160 regression: " + key)
+          if (report["metrics"]["fully_hidden"], report["metrics"]["total"]) != (637, 661):
+              raise SystemExit("CP160 protection regression")
+          print("CP160 baseline reproduced; timings are observational.")
+          PY
