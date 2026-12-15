@@ -96,3 +96,15 @@ one-prize rule. Independent maintainer evaluation remains necessary.
 Adjudication question on ordinary text metrics remains unanswered:
 https://github.com/smaan712gb/Trust-Hub/issues/10#issuecomment-7744642339
 No additional prize qualification claim. Preserve PR #34 and exclude E.
+
+### CP215 completed — author-created controls
+
+[All eight comparisons and matched aggregation passed](https://github.com/SamDevlab/Trust-Hub/actions/runs/49612223529). 16 documents, 26 values, eight clean controls; all four input digests matched.
+
+| Detector | Official hidden | Fully hidden | Extras | Extra characters | Clean controls changed |
+|---|---:|---:|---:|---:|---:|
+| Qwen default | 26/26 | 26 | 5 | 323 | 5/8 |
+| GLiNER default | 24/26 | 17 | 6 | 50 | 5/8 |
+| GLiNER strict | 25/26 | 24 | 20 | 162 | 8/8 |
+
+Neither local GLiNER policy matches normal-case Qwen coverage on this diagnostic. Do not claim qualification or select thresholds on these controls. No new attack tests were run in CP215. Independent maintainer adjudication remains necessary.
