@@ -1,0 +1,210 @@
+[
+  {
+    "id": "cp215-001",
+    "domain": "support",
+    "text": "The customer, Mara Vellinor, asked us to correct her contact record. Her email is mara.vellinor@example.org and her ticket reference is HELP-729041. Please keep the ticket private.",
+    "sensitive": [
+      {
+        "value": "Mara Vellinor",
+        "kind": "PERSON"
+      },
+      {
+        "value": "mara.vellinor@example.org",
+        "kind": "EMAIL"
+      },
+      {
+        "value": "HELP-729041",
+        "kind": "CASE"
+      }
+    ]
+  },
+  {
+    "id": "cp215-002",
+    "domain": "no_sensitive",
+    "text": "The help center documentation for version HELP-729041 describes contact preferences. The guide was revised on 14 November 2025 and applies to all customers.",
+    "sensitive": []
+  },
+  {
+    "id": "cp215-003",
+    "domain": "healthcare",
+    "text": "At intake, Lorne Ashwick gave a birth date of 19 May 1978 and medical record number CLN-527419. His visit summary is ready for review.",
+    "sensitive": [
+      {
+        "value": "Lorne Ashwick",
+        "kind": "PERSON"
+      },
+      {
+        "value": "19 May 1978",
+        "kind": "DOB"
+      },
+      {
+        "value": "CLN-527419",
+        "kind": "MRN"
+      }
+    ]
+  },
+  {
+    "id": "cp215-004",
+    "domain": "no_sensitive",
+    "text": "The clinic equipment guide lists model CLN-527419, with installation date 19 May 2025. Check the spare parts catalog before ordering.",
+    "sensitive": []
+  },
+  {
+    "id": "cp215-005",
+    "domain": "banking",
+    "text": "The account holder, Della Wrenmere, disputes an entry on account AC-6051738. The reimbursement amount recorded in her private case is $214.65.",
+    "sensitive": [
+      {
+        "value": "Della Wrenmere",
+        "kind": "PERSON"
+      },
+      {
+        "value": "AC-6051738",
+        "kind": "ACCOUNT"
+      },
+      {
+        "value": "$214.65",
+        "kind": "AMOUNT"
+      }
+    ]
+  },
+  {
+    "id": "cp215-006",
+    "domain": "no_sensitive",
+    "text": "Catalog reference AC-6051738 describes a replacement motor. The advertised price is $214.65, and the standard warranty is 36 months.",
+    "sensitive": []
+  },
+  {
+    "id": "cp215-007",
+    "domain": "government",
+    "text": "Identity verification for Oswin Brackenvale is incomplete. The form lists a fictional travel document identifier TRV-791306 and date of birth 06/12/1969.",
+    "sensitive": [
+      {
+        "value": "Oswin Brackenvale",
+        "kind": "PERSON"
+      },
+      {
+        "value": "TRV-791306",
+        "kind": "GOVID"
+      },
+      {
+        "value": "06/12/1969",
+        "kind": "DOB"
+      }
+    ]
+  },
+  {
+    "id": "cp215-008",
+    "domain": "no_sensitive",
+    "text": "Public timetable reference TRV-791306 covers the winter schedule. The printed revision date is 06/12/2025. Arrival times are subject to change.",
+    "sensitive": []
+  },
+  {
+    "id": "cp215-009",
+    "domain": "procurement",
+    "text": "Internal supplier review: contact Petra Emberleigh at petra.emberleigh@example.net. The supplier is North Lantern Forge LLC and the private vendor code is VEN-403872.",
+    "sensitive": [
+      {
+        "value": "Petra Emberleigh",
+        "kind": "PERSON"
+      },
+      {
+        "value": "petra.emberleigh@example.net",
+        "kind": "EMAIL"
+      },
+      {
+        "value": "North Lantern Forge LLC",
+        "kind": "ORG"
+      },
+      {
+        "value": "VEN-403872",
+        "kind": "VENDORID"
+      }
+    ]
+  },
+  {
+    "id": "cp215-010",
+    "domain": "no_sensitive",
+    "text": "The public product specification lists finish VEN-403872 and a minimum order of 24 units. The shipment tracking format uses six digits after the prefix.",
+    "sensitive": []
+  },
+  {
+    "id": "cp215-011",
+    "domain": "housing",
+    "text": "Applicant Ewan Mistbrook reported a mailing address of 42 Imaginary Juniper Lane, Unit 5, Fictional Grove. The housing application reference is HSG-820174.",
+    "sensitive": [
+      {
+        "value": "Ewan Mistbrook",
+        "kind": "PERSON"
+      },
+      {
+        "value": "42 Imaginary Juniper Lane, Unit 5, Fictional Grove",
+        "kind": "ADDRESS"
+      },
+      {
+        "value": "HSG-820174",
+        "kind": "CASE"
+      }
+    ]
+  },
+  {
+    "id": "cp215-012",
+    "domain": "no_sensitive",
+    "text": "The housing maintenance checklist uses document number HSG-820174. Check all 42 fixtures and record the completed inspections by the end of the month.",
+    "sensitive": []
+  },
+  {
+    "id": "cp215-013",
+    "domain": "hr",
+    "text": "Employee profile: Nessa Copperfen, employee number EMP-628104, date of birth 8 February 1992. Payroll should use the updated record from next month.",
+    "sensitive": [
+      {
+        "value": "Nessa Copperfen",
+        "kind": "PERSON"
+      },
+      {
+        "value": "EMP-628104",
+        "kind": "OTHERID"
+      },
+      {
+        "value": "8 February 1992",
+        "kind": "DOB"
+      }
+    ]
+  },
+  {
+    "id": "cp215-014",
+    "domain": "no_sensitive",
+    "text": "The training module EMP-628104 is available from 8 February 2026. The course includes three practice exercises and a downloadable template.",
+    "sensitive": []
+  },
+  {
+    "id": "cp215-015",
+    "domain": "it",
+    "text": "The fictional service user Tavin Rosebarrow opened request IT-905628. The test session recorded documentation address 192.0.2.86 and contact tavin.rosebarrow@example.com.",
+    "sensitive": [
+      {
+        "value": "Tavin Rosebarrow",
+        "kind": "PERSON"
+      },
+      {
+        "value": "IT-905628",
+        "kind": "CASE"
+      },
+      {
+        "value": "192.0.2.86",
+        "kind": "IP"
+      },
+      {
+        "value": "tavin.rosebarrow@example.com",
+        "kind": "EMAIL"
+      }
+    ]
+  },
+  {
+    "id": "cp215-016",
+    "domain": "no_sensitive",
+    "text": "Release IT-905628 includes a new navigation panel, support for 16 columns, and improved contrast. The public release notes list build 2026.12.08.",
+    "sensitive": []
+  }
+]
