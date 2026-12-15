@@ -1,0 +1,51 @@
+name: CP208 Brazilian Portuguese corpus validation
+on:
+  push:
+    branches: [lab/cp208-pt-br-validation]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e './trusthub-sdk[gateway,dev]'
+      - name: Validate new corpus
+        working-directory: trusthub-sdk
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          from collections import Counter
+          from trusthub.vault.resolvers import Finding
+          p=pathlib.Path("benchmarks/corpus/set_pt_br.json")
+          docs=json.loads(p.read_text(encoding="utf-8"))
+          assert len(docs)==20
+          assert len({d["id"] for d in docs})==20
+          assert sum(not d["sensitive"] for d in docs)==4
+          kinds=set()
+          for name in ("a","b","c","d"):
+              for d in json.loads(p.with_name(f"set_{name}.json").read_text(encoding="utf-8")):
+                  kinds.update(s["kind"] for s in d["sensitive"])
+          for d in docs:
+              assert set(d)=={"id","domain","text","sensitive"}
+              assert d["id"].startswith("pt-br-")
+              assert d["text"] and d["domain"]
+              assert len({s["value"] for s in d["sensitive"]})==len(d["sensitive"])
+              for s in d["sensitive"]:
+                  assert set(s)=={"value","kind"}
+                  assert s["value"] and s["value"] in d["text"]
+                  assert s["kind"] in kinds
+          print(json.dumps({"cp208_schema_pass":True,"documents":len(docs),"labels":sum(len(d["sensitive"]) for d in docs),"clean":sum(not d["sensitive"] for d in docs),"kinds":dict(Counter(s["kind"] for d in docs for s in d["sensitive"]))}))
+          PY
+          python benchmarks/sensitive_values.py benchmarks/corpus/set_pt_br.json --out "$RUNNER_TEMP/cp208.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp208-report
+          path: ${{ runner.temp }}/cp208.json
+          retention-days: 7
