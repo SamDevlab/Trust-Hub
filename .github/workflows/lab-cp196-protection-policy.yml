@@ -1,0 +1,59 @@
+name: CP196 fixed defensive protection policies
+on:
+  push:
+    branches: [lab/cp196-protection-policy]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [compact, gliner]
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Install pinned runtime
+        run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        if: matrix.model == 'compact'
+        with:
+          name: cp185-compact-portable
+          run-id: 49506893755
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/compact
+      - uses: actions/download-artifact@v4
+        if: matrix.model == 'gliner'
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/gliner
+      - name: Evaluate frozen policies against published defensive cases
+        working-directory: trusthub-sdk
+        run: |
+          set -euo pipefail
+          artifact="$RUNNER_TEMP/compact"
+          if [ "${{ matrix.model }}" = gliner ]; then artifact="$RUNNER_TEMP/gliner/ort-embedding16"; fi
+          python benchmarks/protection_policy_probe.py "$artifact" --model "${{ matrix.model }}" --out "$RUNNER_TEMP/cp196.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cp196-${{ matrix.model }}
+          path: ${{ runner.temp }}/cp196.json
+          if-no-files-found: warn
+          retention-days: 7
