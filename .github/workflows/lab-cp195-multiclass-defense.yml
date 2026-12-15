@@ -1,0 +1,45 @@
+name: CP195 multiclass local defense
+on:
+  push:
+    branches: [lab/cp195-multiclass-defense]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Install pinned runtime
+        run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp185-compact-portable
+          run-id: 49506893755
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/compact-ner
+      - name: Calibrate additional PII classes outside the paired sample
+        working-directory: trusthub-sdk
+        run: |
+          set -euo pipefail
+          python -m py_compile benchmarks/multiclass_defense_probe.py
+          python benchmarks/multiclass_defense_probe.py "$RUNNER_TEMP/compact-ner" --out "$RUNNER_TEMP/cp195.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp195-report
+          path: ${{ runner.temp }}/cp195.json
+          if-no-files-found: error
+          retention-days: 7
