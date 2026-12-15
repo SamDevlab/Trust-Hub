@@ -1,0 +1,51 @@
+name: CP203 compact ELECTRA complementary detection
+on:
+  push:
+    branches: [lab/cp203-compact-electra-complement]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install pinned runtime
+        run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 huggingface-hub
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp185-compact-portable
+          run-id: 49506893755
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/compact
+      - name: Prepare pinned ELECTRA weights
+        working-directory: trusthub-sdk
+        run: python benchmarks/electra_pii_probe.py prepare "$RUNNER_TEMP/electra"
+      - name: Evaluate complementary detection on synthetic development corpus
+        working-directory: trusthub-sdk
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          set -euo pipefail
+          python -m py_compile benchmarks/compact_electra_complement.py
+          python benchmarks/compact_electra_complement.py "$RUNNER_TEMP/compact" "$RUNNER_TEMP/electra" --out "$RUNNER_TEMP/cp203.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cp203-report
+          path: ${{ runner.temp }}/cp203.json
+          if-no-files-found: warn
+          retention-days: 7
