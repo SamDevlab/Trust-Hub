@@ -1,0 +1,59 @@
+name: Lab CP180 8-bit MatMul runtime qualification
+on:
+  push:
+    branches: [lab/cp180-matmul-runtime]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  refinement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp160-artifact
+      - name: Install minimal audited environment
+        run: |
+          python -m venv "$RUNNER_TEMP/direct"
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 onnx==1.23.2 onnxscript==0.7.2 onnx-ir 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip check
+          "$RUNNER_TEMP/direct/bin/python" -m pip_audit --skip-editable
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import importlib.util
+          for name in ("torch", "transformers", "gliner"):
+              if importlib.util.find_spec(name) is not None:
+                  raise SystemExit("Unexpected dependency: " + name)
+          PY
+      - name: Compare 8-bit projection models on identical runner
+        working-directory: trusthub-sdk
+        run: |
+          set -euo pipefail
+          py="$RUNNER_TEMP/direct/bin/python"
+          source="$RUNNER_TEMP/cp160-artifact/ort-embedding16"
+          record="$RUNNER_TEMP/cp180-baseline.json"
+          "$py" -m py_compile benchmarks/matmul8_prepare.py benchmarks/matmul8_probe.py
+          "$py" benchmarks/matmul8_probe.py "$source" "$record" --tag baseline
+          for mode in 1 4; do
+            candidate="$RUNNER_TEMP/cp180-accuracy-$mode"
+            "$py" benchmarks/matmul8_prepare.py "$source" "$candidate" --accuracy "$mode"
+            "$py" benchmarks/matmul8_probe.py "$candidate" "$record" --tag "accuracy-$mode" --compare
+          done
+          "$py" benchmarks/matmul8_probe.py "$source" "$RUNNER_TEMP/cp180-repeat.json" --tag baseline-repeat
