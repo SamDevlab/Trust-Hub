@@ -1,0 +1,62 @@
+name: CP193 defensive detector qualification
+on:
+  push:
+    branches: [lab/cp193-defensive-resolver-evaluation]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evaluate:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [compact, compare]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Install pinned runtime
+        run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp185-compact-portable
+          run-id: 49506893755
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/compact-ner
+      - uses: actions/download-artifact@v4
+        if: matrix.mode == 'compare'
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/gliner-artifact
+      - name: Evaluate published synthetic defensive tests
+        working-directory: trusthub-sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile benchmarks/defensive_resolver_eval.py benchmarks/lab_defensive_metrics.py
+          if [ "${{ matrix.mode }}" = compare ]; then
+            python benchmarks/defensive_resolver_eval.py "$RUNNER_TEMP/compact-ner" --gliner "$RUNNER_TEMP/gliner-artifact/ort-embedding16" --mode compare --out "$RUNNER_TEMP/cp193.json"
+          else
+            python benchmarks/defensive_resolver_eval.py "$RUNNER_TEMP/compact-ner" --mode compact --out "$RUNNER_TEMP/cp193.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp193-${{ matrix.mode }}
+          path: ${{ runner.temp }}/cp193.json
+          if-no-files-found: error
+          retention-days: 7
