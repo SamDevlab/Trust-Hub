@@ -16,7 +16,7 @@ from pathlib import Path
 from compact_calibration_probe import blocked
 from local_onnx_names import coverage
 from sensitive_values import measure
-from structured_ner_probe import Structured, load, Replay
+from structured_ner_probe import Structured, load, evaluate as original_evaluate
 from trusthub.vault import (
     AMOUNT_PATTERNS, DEFAULT_PATTERNS, PatternResolver, SemanticTokenizer, TokenVault,
 )
@@ -54,18 +54,32 @@ class Cache:
         return {}
 
 
+class Recording:
+    def __init__(self,detector,cache):
+        self.detector=detector
+        self.name=detector.name
+        self.cache=cache
+
+    def find(self,text):
+        findings=list(self.detector.find(text))
+        self.cache[text]=findings
+        return findings
+
+    def classify_fields(self,paths):
+        return {}
+
+
 def evaluate(detector, rules, docs):
     totals = Counter()
     times = []
     cache = {}
+    recording=Recording(detector,cache)
     for doc in docs:
         text = doc["text"]
         vault = TokenVault()
         start = time.perf_counter()
-        findings = detector.find(text)
-        output = SemanticTokenizer(vault,[rules,Replay(findings)]).tokenize(text)
+        output = SemanticTokenizer(vault,[rules,recording]).tokenize(text)
         times.append((time.perf_counter()-start)*1000)
-        cache[text] = findings
         row = coverage(doc,output,vault)
         visible = TOKEN.sub(" ",output)
         labels = [x["value"] for x in doc["sensitive"]]
@@ -102,8 +116,12 @@ def main():
     full=evaluate(detector,rules,docs)
     expected={"names_total":661,"names_fully_hidden":640,"legacy_hidden":641,
               "extra_values":1039,"extra_nonspace_chars":11646}
-    if any(full["metrics"][k]!=v for k,v in expected.items()):
-        raise ValueError("Frozen CP184 quality mismatch")
+    historical_parity=all(full["metrics"][k]==v for k,v in expected.items())
+    print(json.dumps({"compact_frozen_full":full,"historical_expected":expected,
+        "historical_parity":historical_parity}),flush=True)
+    direct=original_evaluate(detector,rules,docs,CONFIG)
+    if any(direct["metrics"][k]!=full["metrics"][k] for k in expected):
+        raise ValueError("Official/recording and original evaluator disagree")
     candidate=Counter()
     reference=Counter()
     for shard,digest,job,*metrics in REFERENCE:
@@ -122,7 +140,7 @@ def main():
         print(json.dumps({"compact_paired_shard":shard,"source_qwen_job":job,
                           "candidate":result,"qwen":previous,"inputs_sha256":actual}),flush=True)
     print(json.dumps({"compact_qualification":True,"config":CONFIG,"full":full,
-        "paired_documents":40,"reference_run":REFERENCE_RUN,
+        "paired_documents":40,"reference_run":REFERENCE_RUN,"historical_parity":historical_parity,
         "paired_candidate":dict(candidate),"paired_qwen":dict(reference),
         "no_more_extra_values":candidate["extra_values"]<=reference["extra_values"],
         "no_more_extra_chars":candidate["extra_nonspace_chars"]<=reference["extra_nonspace_chars"],
@@ -130,6 +148,8 @@ def main():
         "ci_under_100ms":full["mean_ms"]<100,
         "ordinary_hardware_validated":False,"independent_validation":False,
         "automatic_promotion":False}),flush=True)
+    if not historical_parity:
+        raise ValueError("Frozen CP184 historical parity failed; diagnostic reports emitted")
 
 
 if __name__=="__main__":
