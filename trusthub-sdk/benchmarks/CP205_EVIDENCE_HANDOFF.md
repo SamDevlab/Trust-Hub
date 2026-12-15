@@ -69,3 +69,30 @@ Preserve the PR #34 head, avoid further access to E, and respect pending
 maintainer confirmations for point-bearing issues. An issue #10
 submission must be distinct from issue #9 and satisfy the one-solution
 one-prize rule. Independent maintainer evaluation remains necessary.
+
+
+### CP206–CP215 follow-up (2026-12-15)
+
+- CP206: rule-family subsets; selected any-code on A–C, failed reused D
+  diagnostic (360/385). No promotion. GLiNER verified artifact preserved.
+  https://github.com/SamDevlab/Trust-Hub/actions/runs/49527726052
+- CP211: 14 semantic corroboration configurations; no eligible candidate.
+  https://github.com/SamDevlab/Trust-Hub/actions/runs/49571351880
+- CP212: oracle-only diagnostic shows that perfect candidate selection
+  could raise official protection from 992/1117 to 1093/1117 without
+  increasing extra-value count (225). Never use oracle as inference.
+  https://github.com/SamDevlab/Trust-Hub/actions/runs/49581046031
+- CP213: 18 cross-corpus contextual ranking configurations; no eligible
+  candidate. https://github.com/SamDevlab/Trust-Hub/actions/runs/49596810740
+- CP214: 16 contrastive semantic label configurations; no eligible candidate.
+  Best official coverage 1011/1117; incremental character precision 71.60%.
+  https://github.com/SamDevlab/Trust-Hub/actions/runs/49609241248
+- CP215: 16 newly authored synthetic documents, eight clean controls,
+  26 labels; freeze three existing policies, compare with local Qwen on
+  exact matched inputs. This is author-created diagnostic data, NOT an
+  independent maintainer exam. No selection or tuning on these controls.
+  https://github.com/SamDevlab/Trust-Hub/tree/lab/cp215-independent-synthetic-controls
+
+Adjudication question on ordinary text metrics remains unanswered:
+https://github.com/smaan712gb/Trust-Hub/issues/10#issuecomment-7744642339
+No additional prize qualification claim. Preserve PR #34 and exclude E.
