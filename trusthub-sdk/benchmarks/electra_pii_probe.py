@@ -19,6 +19,10 @@ from trusthub.vault.resolvers import Finding
 REPO="tinylens/pii-detection-small"
 REVISION="7628024ea46af27f06306d947b8dedde3774b5a7"
 FILES=("README.md","config.json","tokenizer.json","onnx/model_quantized.onnx")
+PINNED={"README.md":"7a2c77b103f5c72d80730b5c345f13b3a0d836ea03b6e4e5e3d3d0d404befbbc",
+        "config.json":"736bcbf16640ec6b8c951c4f9856b5fd0d8996d6fc25357cd195980acd7b6033",
+        "tokenizer.json":"91f1def9b9391fdabe028cd3f3fcc4efd34e5d1f08c3bf2de513ebb5911a1854",
+        "onnx/model_quantized.onnx":"3e79aae5b09261f3508a938e43792ea47d0826004fe4bd8a8ac4ed31dca38b66"}
 NAMES={"first_name":"PERSON","last_name":"PERSON","company_name":"ORG"}
 TYPES={**NAMES,"account_number":"ACCOUNT","api_key":"SECRET","bank_routing_number":"ROUTING",
        "certificate_license_number":"GOVID","credit_debit_card":"CARD","customer_id":"CUSTOMERID",
@@ -37,6 +41,8 @@ def hashes(root):
             raise ValueError("Missing or linked model file")
         with path.open("rb") as stream:
             result[name]=hashlib.file_digest(stream,"sha256").hexdigest()
+    if result != PINNED:
+        raise ValueError('Unexpected artifact digest')
     return result
 
 
