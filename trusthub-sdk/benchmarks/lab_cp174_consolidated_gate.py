@@ -22,8 +22,9 @@ def check(resolver):
     assert list(resolver.find("")) == []
     assert list(resolver.find(" \n\t")) == []
     assert resolver.classify_fields(["$.name"]) == {}
-    for result in resolver.find("Amelia Finch works at Northwind Robotics."):
-        assert 0 <= result.start < result.end <= 39
+    probe = "Amelia Finch works at Northwind Robotics."
+    for result in resolver.find(probe):
+        assert 0 <= result.start < result.end <= len(probe)
     for value in (None, 0, []):
         try:
             resolver.find(value)
