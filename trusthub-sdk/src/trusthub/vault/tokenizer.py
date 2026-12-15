@@ -272,9 +272,11 @@ def _without_overlaps(
         ("IBAN", "iban"),
         ("SSN", "ssn"),
     }
-    exact = bytearray(len(text))
+    exact: bytearray | None = None
     for f in findings:
         if (f.kind, f.rule) in exact_rules:
+            if exact is None:
+                exact = bytearray(len(text))
             exact[f.start:f.end] = b"\1" * (f.end - f.start)
     covered = bytearray(len(text))
     for start, end in taken:
@@ -287,9 +289,9 @@ def _without_overlaps(
             end = f.end if end == -1 else end
             covered[start:end] = b"\1" * (end - start)
             if (start, end) != (f.start, f.end):  # leave the marks between two values
-                while start < end and not (text[start].isalnum() or exact[start]):
+                while start < end and not (text[start].isalnum() or (exact is not None and exact[start])):
                     start += 1
-                while end > start and not (text[end - 1].isalnum() or exact[end - 1]):
+                while end > start and not (text[end - 1].isalnum() or (exact is not None and exact[end - 1])):
                     end -= 1
             if start < end:
                 kept.append(Finding(start, end, f.kind, f.rule))
