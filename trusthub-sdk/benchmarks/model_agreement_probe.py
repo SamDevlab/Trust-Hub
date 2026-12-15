@@ -5,6 +5,7 @@ thresholds are selected only on A-C excluding the fixed Qwen comparison
 documents. D is diagnostic, not independent. No automatic promotion.
 """
 import argparse
+import hashlib
 import json
 import re
 import socket
@@ -222,6 +223,11 @@ def main():
     # No re-selection using D or the Qwen sample.
     full_base,full_masks=audit(docs,rules,BASE,live=Fresh(cmodel,gmodel,BASE))
     full,_=audit(docs,rules,config,baseline=full_masks,live=Fresh(cmodel,gmodel,config))
+    for shard, expected, *_ in REFERENCE:
+        actual=hashlib.sha256(json.dumps(docs[shard::100],ensure_ascii=False,sort_keys=True,
+                                         separators=(",",":")).encode()).hexdigest()
+        if actual!=expected:
+            raise ValueError("Paired Qwen inputs do not match")
     paired=[docs[i] for i in range(400) if i%100 in exclude]
     paired_views=[evidence(d["text"],cmodel,gmodel) for d in paired]
     paired_base,paired_masks=audit(paired,rules,BASE,paired_views)
