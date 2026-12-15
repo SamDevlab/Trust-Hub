@@ -1,0 +1,218 @@
+[
+  {
+    "id": "cp277-001",
+    "domain": "synthetic",
+    "text": "Cadastro residencial: o endereço atual para entrega é Rua das Acácias, 81. Confirme o registro.",
+    "sensitive": [
+      {
+        "value": "Rua das Acácias, 81",
+        "kind": "ADDRESS"
+      }
+    ]
+  },
+  {
+    "id": "cp277-002",
+    "domain": "no_sensitive",
+    "text": "O evento público será na Rua das Acácias, 81. A entrada é gratuita.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-003",
+    "domain": "synthetic",
+    "text": "Data de nascimento: 29/02/2004. Registro fictício para teste.",
+    "sensitive": [
+      {
+        "value": "29/02/2004",
+        "kind": "DOB"
+      }
+    ]
+  },
+  {
+    "id": "cp277-004",
+    "domain": "no_sensitive",
+    "text": "Revisão do catálogo: 29/02/2024. A edição é pública.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-005",
+    "domain": "synthetic",
+    "text": "O contato telefônico informado é (00) 00000-0000.",
+    "sensitive": [
+      {
+        "value": "(00) 00000-0000",
+        "kind": "PHONE"
+      }
+    ]
+  },
+  {
+    "id": "cp277-006",
+    "domain": "no_sensitive",
+    "text": "Código do produto: (00) 00000-0000. Consulte o manual.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-007",
+    "domain": "synthetic",
+    "text": "A remuneração mensal registrada no contrato é R$ 4.820,70.",
+    "sensitive": [
+      {
+        "value": "R$ 4.820,70",
+        "kind": "AMOUNT"
+      }
+    ]
+  },
+  {
+    "id": "cp277-008",
+    "domain": "no_sensitive",
+    "text": "Preço de catálogo: R$ 4.820,70, com entrega inclusa.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-009",
+    "domain": "synthetic",
+    "text": "Endereço: Av. das Bromélias, 503, bloco B, Jardim Fictício.",
+    "sensitive": [
+      {
+        "value": "Av. das Bromélias, 503, bloco B, Jardim Fictício",
+        "kind": "ADDRESS"
+      }
+    ]
+  },
+  {
+    "id": "cp277-010",
+    "domain": "no_sensitive",
+    "text": "Endereço do museu público: Av. das Bromélias, 503.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-011",
+    "domain": "synthetic",
+    "text": "A funcionária nasceu em 7 de março de 1986; o e-mail é teste.exemplo@example.org.",
+    "sensitive": [
+      {
+        "value": "7 de março de 1986",
+        "kind": "DOB"
+      },
+      {
+        "value": "teste.exemplo@example.org",
+        "kind": "EMAIL"
+      }
+    ]
+  },
+  {
+    "id": "cp277-012",
+    "domain": "no_sensitive",
+    "text": "O material foi publicado em 7 de março de 2026. Consulte o índice.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-013",
+    "domain": "synthetic",
+    "text": "Celular: +55 (00) 00000-0000. Protocolo de contato.",
+    "sensitive": [
+      {
+        "value": "+55 (00) 00000-0000",
+        "kind": "PHONE"
+      }
+    ]
+  },
+  {
+    "id": "cp277-014",
+    "domain": "no_sensitive",
+    "text": "Referência do manual: VERS-681902. Nenhum cadastro individual.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-015",
+    "domain": "synthetic",
+    "text": "O valor do reembolso particular será R$ 73,45.",
+    "sensitive": [
+      {
+        "value": "R$ 73,45",
+        "kind": "AMOUNT"
+      }
+    ]
+  },
+  {
+    "id": "cp277-016",
+    "domain": "no_sensitive",
+    "text": "A etiqueta de preço público informa R$ 73,45.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-017",
+    "domain": "synthetic",
+    "text": "Domicílio: Travessa do Cedro, 14, unidade 6, CEP 00000-000.",
+    "sensitive": [
+      {
+        "value": "Travessa do Cedro, 14, unidade 6, CEP 00000-000",
+        "kind": "ADDRESS"
+      }
+    ]
+  },
+  {
+    "id": "cp277-018",
+    "domain": "no_sensitive",
+    "text": "A data do evento é 15/12/2026. O CEP fictício é um exemplo de formatação: 00000-000.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-019",
+    "domain": "synthetic",
+    "text": "A cliente fictícia Celina Brumvale utiliza celina.brumvale@example.net.",
+    "sensitive": [
+      {
+        "value": "Celina Brumvale",
+        "kind": "PERSON"
+      },
+      {
+        "value": "celina.brumvale@example.net",
+        "kind": "EMAIL"
+      }
+    ]
+  },
+  {
+    "id": "cp277-020",
+    "domain": "no_sensitive",
+    "text": "O artigo explica a formatação de nomes e endereços sem citar dados de clientes.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-021",
+    "domain": "synthetic",
+    "text": "A dívida individual, ainda em negociação, soma R$ 1.250,00.",
+    "sensitive": [
+      {
+        "value": "R$ 1.250,00",
+        "kind": "AMOUNT"
+      }
+    ]
+  },
+  {
+    "id": "cp277-022",
+    "domain": "no_sensitive",
+    "text": "Oferta pública: R$ 1.250,00. Estoque limitado.",
+    "sensitive": []
+  },
+  {
+    "id": "cp277-023",
+    "domain": "synthetic",
+    "text": "Nascido em 12 de agosto de 1979. Telefone: (00) 0000-0000.",
+    "sensitive": [
+      {
+        "value": "12 de agosto de 1979",
+        "kind": "DOB"
+      },
+      {
+        "value": "(00) 0000-0000",
+        "kind": "PHONE"
+      }
+    ]
+  },
+  {
+    "id": "cp277-024",
+    "domain": "no_sensitive",
+    "text": "O treinamento começa em 12 de agosto de 2027. A turma é aberta.",
+    "sensitive": []
+  }
+]
