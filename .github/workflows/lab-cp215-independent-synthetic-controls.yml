@@ -1,0 +1,87 @@
+name: CP215 frozen synthetic controls
+on:
+  push:
+    branches: [lab/cp215-independent-synthetic-controls]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        mode: [gliner, qwen]
+        shard: [0, 1, 2, 3]
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        if: matrix.mode == 'gliner'
+        with:
+          name: cp206-verified-gliner-runtime
+          run-id: 49527726052
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/gliner
+      - name: Prepare pinned Qwen reference
+        if: matrix.mode == 'qwen'
+        run: |
+          set -euo pipefail
+          docker run -d --name cp215-ollama -p 127.0.0.1:11434:11434 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.13.5
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:11434/api/version; then break; fi
+            sleep 1
+          done
+          docker exec cp215-ollama ollama pull qwen2.5:7b
+          curl --fail --silent http://127.0.0.1:11434/api/tags | python -c 'import json,sys; m=next(x for x in json.load(sys.stdin)["models"] if x["name"]=="qwen2.5:7b"); assert m["digest"].startswith("845dbda0ea48")'
+      - name: Score frozen synthetic controls
+        working-directory: trusthub-sdk
+        run: python benchmarks/cp215_controls.py --mode ${{ matrix.mode }} --shard ${{ matrix.shard }} --artifact "$RUNNER_TEMP/gliner/ort-embedding16" --out "$RUNNER_TEMP/cp215.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp215-${{ matrix.mode }}-${{ matrix.shard }}
+          path: ${{ runner.temp }}/cp215.json
+          if-no-files-found: error
+          retention-days: 7
+      - if: always() && matrix.mode == 'qwen'
+        run: docker rm -f cp215-ollama || true
+  aggregate:
+    needs: compare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cp215-*
+          path: reports
+      - name: Verify matched inputs and aggregate
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collections import Counter
+          rows=[r for p in Path("reports").glob("*/cp215.json") for r in json.loads(p.read_text())]
+          assert len(rows)==12
+          for shard in range(4):
+              matched=[r for r in rows if r["shard"]==shard]
+              assert len(matched)==3 and len({r["inputs_sha256"] for r in matched})==1
+          for model,policy in [("qwen","default"),("gliner","default"),("gliner","strict")]:
+              subset=[r for r in rows if (r["model"],r["policy"])==(model,policy)]
+              totals=Counter()
+              for r in subset: totals.update(r["metrics"])
+              assert totals["official_total"]==26
+              print(json.dumps({"cp215_complete":True,"model":model,"policy":policy,"metrics":dict(totals),"changed_clean":sum(r["changed_clean"] for r in subset),"diagnostic_only":True}))
+          PY
