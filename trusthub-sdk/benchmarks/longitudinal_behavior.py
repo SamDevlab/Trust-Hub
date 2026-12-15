@@ -152,6 +152,8 @@ def main():
         p.error("Use at least three weeks, an even number of agents and distinct seeds")
     if args.split == "evaluation" and set(seeds) & set(DEVELOPMENT):
         p.error("Development seeds may not be used in evaluation")
+    if args.split == "development" and set(seeds) & set(EVALUATION):
+        p.error("Evaluation seeds may not be used in development")
     all_rows = {"slow": [], "novelty": []}
     for seed in seeds:
         for agent in range(args.agents):
