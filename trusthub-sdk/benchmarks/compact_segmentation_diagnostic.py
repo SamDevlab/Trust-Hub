@@ -100,14 +100,11 @@ def audit(docs,model,localized):
         for policy in POLICIES:
             t=time.perf_counter()
             spans,stats=infer(model,text,policy)
-            # The unchanged public path must agree with our frozen full replay.
+            row=evaluate_doc(doc,base+spans,boundaries.exact_edges)
+            elapsed=(time.perf_counter()-t)*1000
+            # Check public-path parity outside the measured interval.
             if policy=="full":
                 assert spans==list(model.find(text))
-            elapsed=(time.perf_counter()-t)*1000
-            if policy=="full":
-                # Public-path parity call is not a latency observation.
-                elapsed=None
-            row=evaluate_doc(doc,base+spans,boundaries.exact_edges)
             m=row["_redaction_mask"]
             if old is None:
                 old=m
@@ -124,20 +121,16 @@ def audit(docs,model,localized):
             d["lost_sensitive_chars"]+=sum(bool(old[i] and not m[i]) for i in gold)
             d["gained_sensitive_chars"]+=sum(bool(m[i] and not old[i]) for i in gold)
             d["changed_clean"]+=int(not gold and any(m))
-            reports[policy].append(row)
+            reports[policy].append({**row,"elapsed_ms":elapsed})
     result={}
     for policy,rows in reports.items():
-        counts=Counter()
-        for row in rows:
-            counts.update({k:v for k,v in row.items() if not k.startswith("_") and isinstance(v,int)})
-        result[policy]={"metrics":counts,"diagnostics":diagnostics[policy]}
+        result[policy]={**_summary(rows),"diagnostics":diagnostics[policy]}
     return result
 
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--compact",type=Path,required=True)
-    p.add_argument("--gliner",type=Path)  # unused; compatible with inherited lab runner
     p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
     self_test()
