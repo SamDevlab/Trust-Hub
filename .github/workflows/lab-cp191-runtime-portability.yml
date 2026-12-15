@@ -1,0 +1,74 @@
+name: CP191 cross-platform inference diagnosis
+on:
+  push:
+    branches: [lab/cp191-runtime-portability]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Install pinned runtime
+        run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp185-compact-portable
+          run-id: 49506893755
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/compact-ner
+      - name: Diagnose fixed decoder
+        working-directory: trusthub-sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cp191"
+          for mode in int8 basic fp32; do
+            python benchmarks/runtime_portability.py "$RUNNER_TEMP/compact-ner" "$RUNNER_TEMP/cp191/$mode.json" --mode "$mode"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp191-${{ matrix.os }}
+          path: ${{ runner.temp }}/cp191
+          if-no-files-found: error
+          retention-days: 7
+  compare-digests:
+    needs: compare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cp191-*
+          path: reports
+      - name: Locate divergence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for mode in ("int8","basic","fp32"):
+              a=json.loads((Path("reports/cp191-ubuntu-24.04")/f"{mode}.json").read_text())
+              b=json.loads((Path("reports/cp191-windows-2025")/f"{mode}.json").read_text())
+              assert a["input_digest"]==b["input_digest"]
+              assert len(a["rows"])==len(b["rows"])==320
+              assert all(x["input"]==y["input"] for x,y in zip(a["rows"],b["rows"],strict=True))
+              differences={k:sum(x[k]!=y[k] for x,y in zip(a["rows"],b["rows"],strict=True)) for k in ("offsets","logits","findings")}
+              print(json.dumps({"cp191_platform_comparison":mode,"differences":differences,"linux":a["metrics"],"windows":b["metrics"],"automatic_promotion":False}),flush=True)
+          PY
