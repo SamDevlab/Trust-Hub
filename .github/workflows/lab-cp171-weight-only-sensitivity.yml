@@ -33,7 +33,7 @@ jobs:
       - name: Install minimal audited environment
         run: |
           python -m venv "$RUNNER_TEMP/direct"
-          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 onnx==1.23.2 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 onnx==1.23.2 onnxscript==0.7.2 onnx-ir 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
           "$RUNNER_TEMP/direct/bin/python" -m pip check
           "$RUNNER_TEMP/direct/bin/python" -m pip_audit --skip-editable
           "$RUNNER_TEMP/direct/bin/python" - <<'PY'
@@ -46,6 +46,7 @@ jobs:
         working-directory: trusthub-sdk
         run: |
           "$RUNNER_TEMP/direct/bin/python" -m py_compile benchmarks/lab_cp171_weight_only.py benchmarks/lab_cp171_candidate_profile.py
+          "$RUNNER_TEMP/direct/bin/python" -c 'import onnx_ir; from onnxruntime.quantization.matmul_nbits_quantizer import DefaultWeightOnlyQuantConfig, MatMulNBitsQuantizer'
           for group in expand contract; do
             "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp171_weight_only.py "$RUNNER_TEMP/cp160-artifact/ort-embedding16" "$RUNNER_TEMP/cp171-$group" --group "$group"
           done
