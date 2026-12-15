@@ -20,6 +20,13 @@ python benchmarks/local_compact_names.py /path/to/model --threads 2
 pytest tests --ignore=tests/e2e
 ```
 
+For maintainer-owned fresh synthetic documents in the same labelled JSON
+format, use `python benchmarks/local_compact_names.py /path/to/model --corpus
+/path/to/new-corpus.json --threads 2`. This reports direct upstream evaluator
+metrics, mean latency and supplementary character coverage; compare against a
+fresh local Qwen run on that same corpus. Do not send the independent corpus
+to the contributor.
+
 The download is a separate explicit preparation action, never part of
 inference. Use a trusted read-only local directory. The resolver checks
 the SHA-256 of each required file before loading. No model weights are
@@ -63,8 +70,23 @@ sample, not a full-corpus or independent validation. The threshold candidate
 lost 249 previously protected annotated characters relative to CP184, with
 5 recovered. A small aggregate margin is not a universal privacy guarantee.
 
-The previous CP184 exhibited cross-platform differences on Windows. Do not
-assume Linux speed or precise quality transfers to every CPU/runtime.
+Standalone SDK validation (CP190):
+https://github.com/SamDevlab/Trust-Hub/actions/runs/49508333709
+passed 1,628 tests (2 skipped, 1 expected failure), including 10 new resolver
+tests. No known vulnerabilities were reported by pip-audit in that environment.
+The integrated resolver reproduced the Linux development scores at 6.65 ms mean.
+
+A clean checkout on a physical AMD Ryzen 5 3400G (Windows, CPU only, two
+threads, Python 3.12, ORT 1.32.0) measured 66.83 ms mean, 630/661 complete
+names, 633/661 official names, 1,644/1,677 total values, 988 extra values
+and 10,577 extra characters on A-D. On the 40 paired documents it protected
+66/67 names with 115 extra values and 1,259 extra characters, compared with
+Qwen 116 and 1,249. Thus Windows exceeds Qwen by ten extra nonspace
+characters on that sample despite fewer extra values. This is a reproducible
+cross-platform limitation, not a passed parity gate. The cause is not yet
+established; enabling deterministic ORT computation alone did not change
+the Windows scores. No Windows-specific threshold was fitted to the paired
+sample. Do not assume numerical or quality parity across CPU/runtime builds.
 
 A broad diagnostic search in the wider campaign accidentally displayed
 lines of set E; those lines were not used for model selection or tuning.
