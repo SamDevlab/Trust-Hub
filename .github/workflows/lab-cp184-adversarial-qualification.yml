@@ -51,25 +51,6 @@ jobs:
         run: |
           "$RUNNER_TEMP/direct/bin/python" benchmarks/compact_ner_probe.py prepare \
             "$RUNNER_TEMP/compact-ner"
-      - name: Start local Qwen reference and record its digest
-        run: |
-          docker run -d --name cp184-ollama -p 127.0.0.1:11434:11434 \
-            -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NO_CLOUD=1 \
-            ollama/ollama:0.13.5
-          ready=0
-          for i in $(seq 1 60); do
-            if curl --fail --silent http://127.0.0.1:11434/api/version >/dev/null; then
-              ready=1
-              break
-            fi
-            sleep 1
-          done
-          test "$ready" -eq 1
-          docker exec cp184-ollama ollama pull qwen2.5:7b
-          digest="$(curl --fail --silent http://127.0.0.1:11434/api/tags | python -c 'import json,sys; model=next(m for m in json.load(sys.stdin)["models"] if m["name"]=="qwen2.5:7b"); print(model["digest"])')"
-          python -c 'import sys; assert sys.argv[1].startswith("845dbda0ea48"), sys.argv[1]' "$digest"
-          echo "CP184_QWEN_DIGEST=$digest" >> "$GITHUB_ENV"
-          docker inspect --format '{{.Image}}' cp184-ollama
       - name: Benchmark consolidated detector against A-D attacks
         working-directory: trusthub-sdk
         env:
@@ -80,7 +61,6 @@ jobs:
             benchmarks/corpus/set_c.json benchmarks/corpus/set_d.json \
             --consolidated-onnx-artifact "$RUNNER_TEMP/cp156-artifact/ort-embedding16" \
             --candidate-artifact-id 'cp156-portable-onnx@49416644797' \
-            --reference-model qwen2.5:7b --reference-digest "$CP184_QWEN_DIGEST" \
             --threads 2 --documents 40 --sample-offset 3 --sample-stride 10 \
             --out "$RUNNER_TEMP/cp184-consolidated.json"
       - name: Benchmark compact BERT FP32 against A-D attacks
@@ -92,7 +72,6 @@ jobs:
             benchmarks/corpus/set_a.json benchmarks/corpus/set_b.json \
             benchmarks/corpus/set_c.json benchmarks/corpus/set_d.json \
             --compact-onnx-artifact "$RUNNER_TEMP/compact-ner" --variant fp32 \
-            --reference-model qwen2.5:7b --reference-digest "$CP184_QWEN_DIGEST" \
             --threads 2 --documents 40 --sample-offset 3 --sample-stride 10 \
             --out "$RUNNER_TEMP/cp184-compact-fp32.json"
       - name: Benchmark compact BERT INT8 against A-D attacks
@@ -104,9 +83,66 @@ jobs:
             benchmarks/corpus/set_a.json benchmarks/corpus/set_b.json \
             benchmarks/corpus/set_c.json benchmarks/corpus/set_d.json \
             --compact-onnx-artifact "$RUNNER_TEMP/compact-ner" --variant int8 \
-            --reference-model qwen2.5:7b --reference-digest "$CP184_QWEN_DIGEST" \
             --threads 2 --documents 40 --sample-offset 3 --sample-stride 10 \
             --out "$RUNNER_TEMP/cp184-compact-int8.json"
+      - name: Publish benchmark summary
+        if: always()
+        env:
+          REPORT_DIR: ${{ runner.temp }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          reports = (
+              ("Consolidated detector", "cp184-consolidated.json"),
+              ("Compact BERT FP32", "cp184-compact-fp32.json"),
+              ("Compact BERT INT8", "cp184-compact-int8.json"),
+          )
+          lines = [
+              "# CP184 adversarial benchmark",
+              "",
+              "Development sample from A–D only; not an independent holdout.",
+              "",
+          ]
+          for candidate, filename in reports:
+              path = Path(os.environ["REPORT_DIR"]) / filename
+              lines.extend([f"## {candidate}", ""])
+              if not path.is_file():
+                  lines.extend(["Report unavailable.", ""])
+                  continue
+              report = json.loads(path.read_text(encoding="utf-8"))
+              lines.append(
+                  f"Sample: {report['documents']} docs, {report['sensitive_values']} labels, "
+                  f"{report['name_values']} name labels; SHA-256 `{report['inputs_sha256']}`."
+              )
+              lines.extend([
+                  "",
+                  "| Attack | Official hidden | Fully hidden | Sensitive chars protected | Extra values | Extra chars | Retention | PERSON retention | ORG retention | p95 (ms) |",
+                  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+              ])
+              for attack, summary in report["attacks"].items():
+                  metrics = summary["metrics"]
+                  chars = f"{metrics['sensitive_chars_hidden']}/{metrics['sensitive_chars_total']}"
+                  retention = summary["retention_percent"]
+                  retention = "—" if retention is None else f"{retention:.2f}%"
+                  kinds = summary["retention_by_kind"]
+                  person = kinds.get("PERSON", {}).get("retention_percent")
+                  org = kinds.get("ORG", {}).get("retention_percent")
+                  person = "—" if person is None else f"{person:.2f}%"
+                  org = "—" if org is None else f"{org:.2f}%"
+                  lines.append(
+                      f"| {attack} | "
+                      f"{metrics['official_hidden']}/{metrics['official_total']} | "
+                      f"{metrics['fully_hidden_values']}/{metrics['official_total']} | "
+                      f"{chars} | {metrics['extra_values']} | "
+                      f"{metrics['extra_nonspace_chars']} | {retention} | {person} | {org} | "
+                      f"{summary['p95_ms']:.2f} |"
+                  )
+              lines.append("")
+          Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
       - name: Upload benchmark reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -118,6 +154,3 @@ jobs:
             ${{ runner.temp }}/cp184-compact-int8.json
           if-no-files-found: ignore
           retention-days: 30
-      - name: Stop local Qwen reference
-        if: always()
-        run: docker rm -f cp184-ollama || true
