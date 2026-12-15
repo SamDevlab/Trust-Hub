@@ -108,3 +108,16 @@ No additional prize qualification claim. Preserve PR #34 and exclude E.
 | GLiNER strict | 25/26 | 24 | 20 | 162 | 8/8 |
 
 Neither local GLiNER policy matches normal-case Qwen coverage on this diagnostic. Do not claim qualification or select thresholds on these controls. No new attack tests were run in CP215. Independent maintainer adjudication remains necessary.
+
+### CP216 completed — Portuguese portability diagnostics
+
+[All four frozen policies completed](https://github.com/SamDevlab/Trust-Hub/actions/runs/49617974170) on the exact PR #35 corpus (20 documents, 60 labels, 984 sensitive nonspace characters; SHA-256 e09073a6ade0428a29e2b9fdc41007768bb6c042aca0f38ea888eaaeac5e6b21).
+
+| Policy | Official hidden | Fully hidden | Extra values | Ordinary characters hidden | Clean controls changed | Mean ms |
+|---|---:|---:|---:|---:|---:|---:|
+| GLiNER default | 37/60 | 35 | 2 | 45 | 0/4 | 66.92 |
+| GLiNER strict | 57/60 | 52 | 8 | 89 | 3/4 | 64.38 |
+| Compact default | 56/60 | 53 | 13 | 2998 | 4/4 | 7.86 |
+| Compact strict | 60/60 | 55 | 13 | 2998 | 4/4 | 7.83 |
+
+The English-focused compact candidate is NOT qualified for pt-BR. Its high substring count hides a serious over-redaction limitation. All four policies use the same input digest; no model selection or tuning was performed. These are synthetic author-created diagnostics, not an independent prize evaluation. No source or submitted PR changed. Preserve PR #34 and continue excluding set E.
