@@ -17,8 +17,8 @@ from trusthub.vault.tokenizer import _without_overlaps
 BASE="71f765ceba545b00b87144781ff46b342a8d1c32"
 
 
-def original():
-    src=subprocess.check_output(["git","show",BASE+":trusthub-sdk/src/trusthub/vault/tokenizer.py"])
+def source_at(commit):
+    src=subprocess.check_output(["git","show",commit+":trusthub-sdk/src/trusthub/vault/tokenizer.py"])
     namespace={"__name__":"cp257_original"}
     exec(compile(src,"cp257_original.py","exec"),namespace)
     return namespace["_without_overlaps"]
@@ -60,7 +60,8 @@ def measure(fn,args):
 
 
 def main():
-    old=original()
+    old=source_at(BASE)
+    prior=source_at("4b73a9edb6a8713634afe0ae8aac47bbfc0fe3ed")
     rows=[]
     for n,count in ((256,4),(4096,60),(100000,1000),(100000,0)):
         for exact in (False,True):
@@ -68,6 +69,7 @@ def main():
             text,findings,taken=args
             a=old(*args); b=_without_overlaps(*args)
             assert covered(a)<=covered(b)
+            assert prior(*args)==b, "Optimized patch changed exact boundary behavior"
             if not exact:
                 assert a==b
             excluded={i for x,y in taken for i in range(x,y)}
@@ -77,7 +79,7 @@ def main():
             promised={i for f in findings if f.rule=="email" for i in range(f.start,f.end)}-excluded
             assert promised<=covered(b)
             # Alternating first-measured implementation reduces order effects.
-            pair=(("original",old),("fixed",_without_overlaps))
+            pair=(("original",old),("previous_fixed",prior),("optimized",_without_overlaps))
             if exact:
                 pair=pair[::-1]
             metrics={name:measure(fn,args) for name,fn in pair}
