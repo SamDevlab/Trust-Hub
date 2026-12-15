@@ -48,8 +48,9 @@ def fully_hidden(doc, text, mask):
     return tuple(values)
 
 
-def evaluate(docs, resolver, scope, name):
-    rules = PatternResolver()
+def evaluate(docs, resolver, scope, name, rules=None):
+    if rules is None:
+        rules = PatternResolver()
     clean_records = []
     result = {key: [] for key in ATTACKS}
     complete = {key: [] for key in ATTACKS}
