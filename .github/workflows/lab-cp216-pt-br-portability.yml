@@ -1,0 +1,89 @@
+name: CP216 Portuguese portability diagnostics
+on:
+  push:
+    branches: [lab/cp216-pt-br-portability]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp206-verified-gliner-runtime
+          run-id: 49527726052
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/gliner
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp185-compact-portable
+          run-id: 49506893755
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/compact
+      - name: Evaluate frozen local detectors on Portuguese data
+        working-directory: trusthub-sdk
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,socket
+          from pathlib import Path
+          from collections import Counter
+          import sys
+          sys.path.insert(0,"benchmarks")
+          from defensive_resolver_eval import block
+          from lab_defensive_metrics import _run, redaction_metrics, _summary
+          from trusthub.vault import PatternResolver
+          from trusthub.vault.local_onnx_names import LocalONNXNameResolver
+          from trusthub.vault.local_compact_names import LocalCompactNameResolver
+          p=Path("benchmarks/corpus/set_pt_br.json")
+          raw=p.read_bytes()
+          docs=json.loads(raw)
+          assert len(docs)==20 and sum(len(d["sensitive"]) for d in docs)==60
+          assert sum(not d["sensitive"] for d in docs)==4
+          socket.socket.connect=socket.socket.connect_ex=socket.create_connection=socket.getaddrinfo=block
+          root=Path(os.environ["RUNNER_TEMP"])
+          compact_roots=[p.parent for p in (root/"compact").rglob("config.json") if (p.parent/"onnx/model_int8.onnx").is_file()]
+          assert len(compact_roots)==1, "Unexpected compact artifact layout"
+          resolvers=[("gliner",LocalONNXNameResolver(root/"gliner/ort-embedding16",threads=2)),
+                     ("compact",LocalCompactNameResolver(compact_roots[0],threads=2))]
+          reports=[]
+          for name,resolver in resolvers:
+              for strict in (False,True):
+                  rows=[]; clean=0; by_kind={}
+                  rules=PatternResolver(strict=strict)
+                  for doc in docs:
+                      run=_run(doc["text"],resolver,rules)
+                      m=redaction_metrics(doc,doc["text"],run["output"],run["vault"])
+                      rows.append({**m,"elapsed_ms":run["elapsed_ms"]})
+                      clean+=int(not doc["sensitive"] and any(m["_redaction_mask"]))
+                      for kind,hidden in m["kind_statuses"]:
+                          c=by_kind.setdefault(kind,Counter())
+                          c.update(total=1,official_hidden=int(hidden))
+                  row={"cp216":True,"model":name,"strict":strict,"input_sha256":hashlib.sha256(raw).hexdigest(),
+                       "changed_clean":clean,"by_kind":by_kind,**_summary(rows),
+                       "diagnostic_only":True,"independent_validation":False}
+                  reports.append(row)
+                  print(json.dumps(row),flush=True)
+          (root/"cp216.json").write_text(json.dumps(reports),encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp216-report
+          path: ${{ runner.temp }}/cp216.json
+          if-no-files-found: error
+          retention-days: 7
