@@ -1,0 +1,282 @@
+[
+  {
+    "id": "cp247-001",
+    "domain": "housing",
+    "text": "Residential address: 27 Imaginary Maple Road, Apartment 6, Fable Heights. The file is private.",
+    "sensitive": [
+      {
+        "value": "27 Imaginary Maple Road, Apartment 6, Fable Heights",
+        "kind": "ADDRESS"
+      }
+    ]
+  },
+  {
+    "id": "cp247-002",
+    "domain": "no_sensitive",
+    "text": "The public event takes place at 27 Imaginary Maple Road. The printed catalog lists model EVT-382901.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-003",
+    "domain": "payroll",
+    "text": "The payroll file for Elian Frostmere reports compensation of $3,810.40 for this month.",
+    "sensitive": [
+      {
+        "value": "Elian Frostmere",
+        "kind": "PERSON"
+      },
+      {
+        "value": "$3,810.40",
+        "kind": "AMOUNT"
+      }
+    ]
+  },
+  {
+    "id": "cp247-004",
+    "domain": "no_sensitive",
+    "text": "The catalog price of the equipment is $3,810.40. Public release version 2026.11.04 is documented.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-005",
+    "domain": "healthcare",
+    "text": "Patient Orla Finchvale, born 17 July 1984, has a medical record number MD-791048.",
+    "sensitive": [
+      {
+        "value": "Orla Finchvale",
+        "kind": "PERSON"
+      },
+      {
+        "value": "17 July 1984",
+        "kind": "DOB"
+      },
+      {
+        "value": "MD-791048",
+        "kind": "MRN"
+      }
+    ]
+  },
+  {
+    "id": "cp247-006",
+    "domain": "no_sensitive",
+    "text": "The product model MD-791048 uses an installation date of 17 July 2024.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-007",
+    "domain": "banking",
+    "text": "Private account number AC-840731 belongs to Soren Wispford. A refund of €65.20 was approved.",
+    "sensitive": [
+      {
+        "value": "AC-840731",
+        "kind": "ACCOUNT"
+      },
+      {
+        "value": "Soren Wispford",
+        "kind": "PERSON"
+      },
+      {
+        "value": "€65.20",
+        "kind": "AMOUNT"
+      }
+    ]
+  },
+  {
+    "id": "cp247-008",
+    "domain": "no_sensitive",
+    "text": "The advertised price is €65.20. Catalog reference AC-840731 appears in the service manual.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-009",
+    "domain": "support",
+    "text": "Customer Neva Glassmere requested a callback; ticket reference SR-290471 and email neva.glassmere@example.org are on file.",
+    "sensitive": [
+      {
+        "value": "Neva Glassmere",
+        "kind": "PERSON"
+      },
+      {
+        "value": "SR-290471",
+        "kind": "CASE"
+      },
+      {
+        "value": "neva.glassmere@example.org",
+        "kind": "EMAIL"
+      }
+    ]
+  },
+  {
+    "id": "cp247-010",
+    "domain": "no_sensitive",
+    "text": "Version SR-290471 includes an updated public schedule and revised help pages.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-011",
+    "domain": "housing",
+    "text": "Home address: 8 Imaginary Willow Street, Flat 3, Fable Court. Do not publish the resident record.",
+    "sensitive": [
+      {
+        "value": "8 Imaginary Willow Street, Flat 3, Fable Court",
+        "kind": "ADDRESS"
+      }
+    ]
+  },
+  {
+    "id": "cp247-012",
+    "domain": "no_sensitive",
+    "text": "The public library event starts at 8 Imaginary Willow Street. Please use the public entrance.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-013",
+    "domain": "government",
+    "text": "The applicant, Ivo Cloudmere, supplied passport identifier TR-590183 and date of birth 09/04/1975.",
+    "sensitive": [
+      {
+        "value": "Ivo Cloudmere",
+        "kind": "PERSON"
+      },
+      {
+        "value": "TR-590183",
+        "kind": "GOVID"
+      },
+      {
+        "value": "09/04/1975",
+        "kind": "DOB"
+      }
+    ]
+  },
+  {
+    "id": "cp247-014",
+    "domain": "no_sensitive",
+    "text": "The public timetable TR-590183 was revised on 09/04/2025.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-015",
+    "domain": "procurement",
+    "text": "Supplier: Blue Fable Loom LLC. Vendor code VD-432197. Contact Mina Fernwick at mina.fernwick@example.net.",
+    "sensitive": [
+      {
+        "value": "Blue Fable Loom LLC",
+        "kind": "ORG"
+      },
+      {
+        "value": "VD-432197",
+        "kind": "VENDORID"
+      },
+      {
+        "value": "Mina Fernwick",
+        "kind": "PERSON"
+      },
+      {
+        "value": "mina.fernwick@example.net",
+        "kind": "EMAIL"
+      }
+    ]
+  },
+  {
+    "id": "cp247-016",
+    "domain": "no_sensitive",
+    "text": "The product specification VD-432197 lists a pack of 12 and a catalog price of $12.00.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-017",
+    "domain": "finance",
+    "text": "A confidential amount of £720.10 was recorded in the claim for Remy Ashvale, case reference CL-831072.",
+    "sensitive": [
+      {
+        "value": "£720.10",
+        "kind": "AMOUNT"
+      },
+      {
+        "value": "Remy Ashvale",
+        "kind": "PERSON"
+      },
+      {
+        "value": "CL-831072",
+        "kind": "CASE"
+      }
+    ]
+  },
+  {
+    "id": "cp247-018",
+    "domain": "no_sensitive",
+    "text": "A public price of £720.10 appears in the catalog. Release CL-831072 is available.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-019",
+    "domain": "it",
+    "text": "Service user Livia Dewfen reported email livia.dewfen@example.com and documentation IP 192.0.2.99.",
+    "sensitive": [
+      {
+        "value": "Livia Dewfen",
+        "kind": "PERSON"
+      },
+      {
+        "value": "livia.dewfen@example.com",
+        "kind": "EMAIL"
+      },
+      {
+        "value": "192.0.2.99",
+        "kind": "IP"
+      }
+    ]
+  },
+  {
+    "id": "cp247-020",
+    "domain": "no_sensitive",
+    "text": "Build 2026.12.15 contains a new screen layout with 16 columns and 8 rows.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-021",
+    "domain": "hr",
+    "text": "Employee record: Timo Reedvale. Employee number EMP-730951. Salary is $920.00.",
+    "sensitive": [
+      {
+        "value": "Timo Reedvale",
+        "kind": "PERSON"
+      },
+      {
+        "value": "EMP-730951",
+        "kind": "OTHERID"
+      },
+      {
+        "value": "$920.00",
+        "kind": "AMOUNT"
+      }
+    ]
+  },
+  {
+    "id": "cp247-022",
+    "domain": "no_sensitive",
+    "text": "Training module EMP-730951 has a public price of $920.00 and contains three sections.",
+    "sensitive": []
+  },
+  {
+    "id": "cp247-023",
+    "domain": "mixed",
+    "text": "Contact email: vera.dawnmere@example.org. Current address: 91 Imaginary Cedar Avenue, Suite 5, Fable Village.",
+    "sensitive": [
+      {
+        "value": "vera.dawnmere@example.org",
+        "kind": "EMAIL"
+      },
+      {
+        "value": "91 Imaginary Cedar Avenue, Suite 5, Fable Village",
+        "kind": "ADDRESS"
+      }
+    ]
+  },
+  {
+    "id": "cp247-024",
+    "domain": "no_sensitive",
+    "text": "The public release notes describe address formatting, dates and salaries without listing personal records.",
+    "sensitive": []
+  }
+]
