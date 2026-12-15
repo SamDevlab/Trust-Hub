@@ -1,0 +1,49 @@
+name: Lab CP172 Unicode robustness diagnostic
+on:
+  push:
+    branches: [lab/cp172-unicode-robustness]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  refinement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp160-artifact
+      - name: Install minimal audited environment
+        run: |
+          python -m venv "$RUNNER_TEMP/direct"
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip check
+          "$RUNNER_TEMP/direct/bin/python" -m pip_audit --skip-editable
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import importlib.util
+          for name in ("torch", "transformers", "gliner"):
+              if importlib.util.find_spec(name) is not None:
+                  raise SystemExit("Unexpected dependency: " + name)
+          PY
+      - name: Check offset mapping and evaluate synthetic Unicode variants
+        working-directory: trusthub-sdk
+        run: |
+          "$RUNNER_TEMP/direct/bin/python" -m py_compile benchmarks/lab_cp172_unicode_robustness.py
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp172_unicode_robustness.py "$RUNNER_TEMP/cp160-artifact/ort-embedding16"
