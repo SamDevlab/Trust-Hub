@@ -1,0 +1,85 @@
+name: Lab CP177 paired Qwen qualification
+on:
+  push:
+    branches: [lab/cp177-qwen-qualification]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  refinement:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [3, 13, 23, 33, 43, 53, 63, 73, 83, 93]
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp160-artifact
+      - name: Install minimal audited environment
+        run: |
+          python -m venv "$RUNNER_TEMP/direct"
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip check
+          "$RUNNER_TEMP/direct/bin/python" -m pip_audit --skip-editable
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import importlib.util
+          for name in ("torch", "transformers", "gliner"):
+              if importlib.util.find_spec(name) is not None:
+                  raise SystemExit("Unexpected dependency: " + name)
+          PY
+      - name: Evaluate CP174 on fixed shard
+        working-directory: trusthub-sdk
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp177_qwen_qualification.py onnx --artifact "$RUNNER_TEMP/cp160-artifact/ort-embedding16" --shard ${{ matrix.shard }} | tee "$RUNNER_TEMP/cp177-onnx.jsonl"
+      - name: Start isolated local CPU reference
+        run: |
+          docker run -d --name cp157-ollama -p 127.0.0.1:11434:11434 -e OLLAMA_NUM_PARALLEL=1 -e OLLAMA_MAX_LOADED_MODELS=1 -e OLLAMA_NO_CLOUD=1 ollama/ollama:0.13.5
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:11434/api/version; then break; fi
+            sleep 1
+          done
+          docker exec cp157-ollama ollama pull qwen2.5:7b
+          curl --fail --silent http://127.0.0.1:11434/api/tags | python -c 'import json,sys; m=next(x for x in json.load(sys.stdin)["models"] if x["name"]=="qwen2.5:7b"); print(m["digest"]); assert m["digest"].startswith("845dbda0ea48")'
+          docker inspect --format '{{.Image}}' cp157-ollama
+          docker stats --no-stream cp157-ollama
+      - name: Evaluate local Qwen on identical shard
+        working-directory: trusthub-sdk
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp177_qwen_qualification.py qwen --shard ${{ matrix.shard }} | tee "$RUNNER_TEMP/cp177-qwen.jsonl"
+      - name: Check same inputs and compare official counts
+        run: |
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import json, os
+          from pathlib import Path
+          root=Path(os.environ["RUNNER_TEMP"])
+          reports={key:next(json.loads(line) for line in (root/f"cp177-{key}.jsonl").read_text().splitlines() if line.startswith('{"paired_qualification":')) for key in ("onnx","qwen")}
+          a,b=reports["onnx"],reports["qwen"]
+          if a["inputs_sha256"]!=b["inputs_sha256"] or a["documents"]!=b["documents"]:
+              raise SystemExit("Input parity failed")
+          print(json.dumps({"paired_shard_complete":True,"shard":a["shard"],"reports":reports,"candidate_no_more_extra_values":a["metrics"]["official_extra_values"]<=b["metrics"]["official_extra_values"]}),flush=True)
+          PY
+      - name: Stop local reference
+        if: always()
+        run: docker rm -f cp157-ollama || true
