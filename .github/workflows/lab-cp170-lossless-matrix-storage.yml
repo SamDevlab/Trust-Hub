@@ -1,0 +1,73 @@
+name: Lab CP170 exact matrix storage
+on:
+  push:
+    branches: [lab/cp170-lossless-matrix-storage]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profiling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp156-portable-onnx
+          run-id: 49416644797
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/cp160-artifact
+      - name: Install minimal audited environment
+        run: |
+          python -m venv "$RUNNER_TEMP/direct"
+          "$RUNNER_TEMP/direct/bin/python" -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 onnx==1.23.2 'filelock>=4.3.0' 'setuptools>=84.1.0' 'pip>=26.2.0' pip-audit
+          "$RUNNER_TEMP/direct/bin/python" -m pip check
+          "$RUNNER_TEMP/direct/bin/python" -m pip_audit --skip-editable
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import importlib.util
+          for name in ("torch", "transformers", "gliner"):
+              if importlib.util.find_spec(name) is not None:
+                  raise SystemExit("Unexpected dependency: " + name)
+          PY
+      - name: Inventory and prepare lossless matrix candidate
+        working-directory: trusthub-sdk
+        run: |
+          "$RUNNER_TEMP/direct/bin/python" -m py_compile benchmarks/lab_cp170_lossless_matrix_storage.py
+          "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp170_lossless_matrix_storage.py "$RUNNER_TEMP/cp160-artifact/ort-embedding16" "$RUNNER_TEMP/cp170-candidate"
+      - name: Compare exact candidate with repeated baseline
+        working-directory: trusthub-sdk
+        run: |
+          set -o pipefail
+          if [ ! -d "$RUNNER_TEMP/cp170-candidate" ]; then
+            echo "No bit-exact candidates; no benchmark needed."
+            exit 0
+          fi
+          for tag in before candidate after; do
+            source="$RUNNER_TEMP/cp160-artifact/ort-embedding16"
+            if [ "$tag" = candidate ]; then source="$RUNNER_TEMP/cp170-candidate"; fi
+            "$RUNNER_TEMP/direct/bin/python" benchmarks/lab_cp169_graph_options.py "$source" --threads 2 --graph all | tee "$RUNNER_TEMP/cp170-$tag.jsonl"
+          done
+          "$RUNNER_TEMP/direct/bin/python" - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          reports = {key: next(json.loads(line) for line in (root / f"cp170-{key}.jsonl").read_text().splitlines() if line.startswith('{"graph":')) for key in ("before", "candidate", "after")}
+          if not all(r["exact_parity"] for r in reports.values()):
+              raise SystemExit("Detection parity failed")
+          if any(r["metrics"] != reports["before"]["metrics"] for r in reports.values()):
+              raise SystemExit("Metric parity failed")
+          print(json.dumps({"storage_comparison": reports, "exact_detection_parity": True}), flush=True)
+          PY
