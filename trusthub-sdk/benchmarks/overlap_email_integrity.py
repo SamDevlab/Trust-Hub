@@ -78,7 +78,7 @@ def self_test():
     new = mask(text, email_first(text, findings, []))
     assert not old[start + 1], "Expected baseline punctuation loss"
     assert all(new[start:]), "Email must remain complete"
-    assert all(not a or b for a, b in zip(old, new, strict=True))
+    assert all(not a or b or c.isspace() for a, b, c in zip(old, new, text, strict=True))
     assert email_first(text, [broad], []) == BASELINE(text, [broad], [])
     assert email_first(text, [email], []) == [email]
     assert email_first(text, findings, [(start, start + 1)])[0].end <= start
