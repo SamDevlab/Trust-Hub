@@ -121,3 +121,20 @@ Neither local GLiNER policy matches normal-case Qwen coverage on this diagnostic
 | Compact strict | 60/60 | 55 | 13 | 2998 | 4/4 | 7.83 |
 
 The English-focused compact candidate is NOT qualified for pt-BR. Its high substring count hides a serious over-redaction limitation. All four policies use the same input digest; no model selection or tuning was performed. These are synthetic author-created diagnostics, not an independent prize evaluation. No source or submitted PR changed. Preserve PR #34 and continue excluding set E.
+
+### CP217 completed — compact long-span diagnostic
+
+[Successful aggregate diagnostic](https://github.com/SamDevlab/Trust-Hub/actions/runs/49623450568). Frozen compact model, strict rules; fixed reference excluded from A-C and D. The already-inspected pt-BR corpus remains a reused diagnostic.
+
+| Scope | Policy | Official hidden | Fully hidden | Extra values | Ordinary chars | Lost name chars vs submitted |
+|---|---|---:|---:|---:|---:|---:|
+| A-C | submitted | 1082/1117 | 1041 | 615 | 6346 | 0 |
+| A-C | long-span raw fallback | 1078/1117 | 1035 | 618 | 5978 | 25 |
+| D | submitted | 368/385 | 355 | 172 | 2332 | 0 |
+| D | long-span raw fallback | 362/385 | 343 | 179 | 2236 | 97 |
+| pt-BR | submitted | 60/60 | 55 | 13 | 2998 | 0 |
+| pt-BR | raw word | 59/60 | 48 | 100 | 2454 | 0 |
+| pt-BR | long-span guard | 55/60 | 50 | 14 | 2279 | 69 |
+| pt-BR | long-span raw fallback | 58/60 | 51 | 34 | 2680 | 31 |
+
+The fallback removes all ten over-eight-word name spans in A-C but sacrifices protected name characters. The Portuguese result shows that long-span bias is not the sole cause of over-redaction; raw decoding still hides excessive ordinary text. No tested alternative qualifies. Keep submitted #34 unchanged, no tuning on reference or E.
