@@ -8,6 +8,7 @@ All inputs are development documents A-D, never E.
 import argparse
 import hashlib
 import json
+import platform
 import re
 import socket
 import statistics
@@ -269,6 +270,8 @@ def evaluate(detector, rules, docs):
             not any(v in x or x in v for x in labels) for _, v in vault.known_values()
         )
         totals.update(row)
+    if not any(d["sensitive"] for d in docs):
+        raise ValueError("The official evaluator requires at least one annotation")
     official = measure(docs, [rules, Cache(cache)])
     if official["stopped_by_an_error"] or official["hidden_needlessly"] != totals["extra_values"]:
         raise ValueError("Official metric mismatch or refusal")
@@ -283,8 +286,9 @@ def evaluate(detector, rules, docs):
     return {
         "documents": len(docs),
         "metrics": dict(totals),
+        "official_score": official,
         "mean_ms": statistics.mean(times),
-        "p95_ms": statistics.quantiles(times, n=100)[94],
+        "p95_ms": statistics.quantiles(times, n=100)[94] if len(times) > 1 else times[0],
     }
 
 
@@ -292,15 +296,24 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("root", type=Path)
     p.add_argument("--threads", type=int, choices=range(1, 9), default=2)
+    p.add_argument("--corpus", type=Path, help="Independent labelled corpus supplied by the evaluator")
     args = p.parse_args()
-    docs = load("abcd")
-    if len(docs) != 400:
+    if args.corpus and args.corpus.resolve().name.lower() == "set_e.json":
+        raise ValueError("Use fresh independent documents, not set E")
+    docs = (json.loads(args.corpus.read_text(encoding="utf-8").replace("<join>", ""))
+            if args.corpus else load("abcd"))
+    if not docs or (args.corpus is None and len(docs) != 400):
         raise ValueError("Corpus mismatch")
     socket.socket.connect = socket.socket.connect_ex = socket.create_connection = blocked
     detector = LocalCompactNameResolver(args.root, threads=args.threads)
     detector.find("A routine administrative message.")
     rules = PatternResolver(DEFAULT_PATTERNS + AMOUNT_PATTERNS, strict=True)
     full = evaluate(detector, rules, docs)
+    if args.corpus is not None:
+        print(json.dumps({"independent_corpus_supplied": True, "config": CONFIG,
+            "system": platform.system(), "machine": platform.machine(), "threads": args.threads,
+            "full": full, "qwen_comparison": "not evaluated", "automatic_promotion": False}), flush=True)
+        return
     expected = {
         "names_total": 661,
         "names_fully_hidden": 630,
