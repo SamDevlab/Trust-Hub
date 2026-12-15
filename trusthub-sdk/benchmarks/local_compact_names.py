@@ -221,44 +221,14 @@ def load(sets):
     ]
 
 
-class Cache:
-    name = "local-compact-names"
-
-    def __init__(self, findings):
-        self.findings = findings
-
-    def find(self, text):
-        return self.findings[text]
-
-    def classify_fields(self, paths):
-        return {}
-
-
-class Recording:
-    def __init__(self, detector, cache):
-        self.detector = detector
-        self.name = detector.name
-        self.cache = cache
-
-    def find(self, text):
-        findings = list(self.detector.find(text))
-        self.cache[text] = findings
-        return findings
-
-    def classify_fields(self, paths):
-        return {}
-
-
 def evaluate(detector, rules, docs):
     totals = Counter()
     times = []
-    cache = {}
-    recording = Recording(detector, cache)
     for doc in docs:
         text = doc["text"]
         vault = TokenVault()
         start = time.perf_counter()
-        output = SemanticTokenizer(vault, [rules, recording]).tokenize(text)
+        output = SemanticTokenizer(vault, [rules, detector]).tokenize(text)
         times.append((time.perf_counter() - start) * 1000)
         row = coverage(doc, output, vault)
         visible = TOKEN.sub(" ", output)
@@ -272,7 +242,7 @@ def evaluate(detector, rules, docs):
         totals.update(row)
     if not any(d["sensitive"] for d in docs):
         raise ValueError("The official evaluator requires at least one annotation")
-    official = measure(docs, [rules, Cache(cache)])
+    official = measure(docs, [rules, detector])
     if official["stopped_by_an_error"] or official["hidden_needlessly"] != totals["extra_values"]:
         raise ValueError("Official metric mismatch or refusal")
     official_names = [official["by_kind"].get(k, "0/0").split("/") for k in ("PERSON", "ORG")]
@@ -282,6 +252,8 @@ def evaluate(detector, rules, docs):
     ):
         raise ValueError("Official name score mismatch")
     totals["official_all_total"] = official["sensitive_values"]
+    if official["sensitive_values"] != sum(len(d["sensitive"]) for d in docs):
+        raise ValueError("Official evaluator denominator mismatch")
     totals["official_all_hidden"] = official["hidden"]
     return {
         "documents": len(docs),
@@ -296,12 +268,17 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("root", type=Path)
     p.add_argument("--threads", type=int, choices=range(1, 9), default=2)
-    p.add_argument("--corpus", type=Path, help="Independent labelled corpus supplied by the evaluator")
+    p.add_argument(
+        "--corpus", type=Path, help="Independent labelled corpus supplied by the evaluator"
+    )
     args = p.parse_args()
     if args.corpus and args.corpus.resolve().name.lower() == "set_e.json":
         raise ValueError("Use fresh independent documents, not set E")
-    docs = (json.loads(args.corpus.read_text(encoding="utf-8").replace("<join>", ""))
-            if args.corpus else load("abcd"))
+    docs = (
+        json.loads(args.corpus.read_text(encoding="utf-8").replace("<join>", ""))
+        if args.corpus
+        else load("abcd")
+    )
     if not docs or (args.corpus is None and len(docs) != 400):
         raise ValueError("Corpus mismatch")
     socket.socket.connect = socket.socket.connect_ex = socket.create_connection = blocked
@@ -310,9 +287,19 @@ def main():
     rules = PatternResolver(DEFAULT_PATTERNS + AMOUNT_PATTERNS, strict=True)
     full = evaluate(detector, rules, docs)
     if args.corpus is not None:
-        print(json.dumps({"independent_corpus_supplied": True, "config": CONFIG,
-            "system": platform.system(), "machine": platform.machine(), "threads": args.threads,
-            "full": full, "qwen_comparison": "not evaluated", "automatic_promotion": False}), flush=True)
+        print(
+            json.dumps({
+                "independent_corpus_supplied": True,
+                "config": CONFIG,
+                "system": platform.system(),
+                "machine": platform.machine(),
+                "threads": args.threads,
+                "full": full,
+                "qwen_comparison": "not evaluated",
+                "automatic_promotion": False,
+            }),
+            flush=True,
+        )
         return
     expected = {
         "names_total": 661,
