@@ -1,0 +1,364 @@
+{
+  "scope": "retrospective frozen development comparison",
+  "independent_validation": false,
+  "selection": false,
+  "reference_run": 49515079245,
+  "candidate_run": 49518053519,
+  "reference_jobs": [
+    152439498009,
+    152439498295,
+    152439498341,
+    152439498363,
+    152439498372,
+    152439498376,
+    152439498439,
+    152439498449,
+    152439498515,
+    152439498584
+  ],
+  "candidate_job": 152449854100,
+  "pairs": [
+    {
+      "shard": 3,
+      "inputs_sha256": "019b2b383914c56a4a0037c043698fe1b4645985174990e358161bb119311481",
+      "labels": 15,
+      "qwen": {
+        "official_hidden": 14,
+        "official_total": 15,
+        "fully_hidden_values": 14,
+        "sensitive_chars_total": 206,
+        "sensitive_chars_hidden": 202,
+        "extra_values": 5,
+        "extra_nonspace_chars": 55
+      },
+      "gliner": {
+        "official_hidden": 15,
+        "official_total": 15,
+        "fully_hidden_values": 14,
+        "sensitive_chars_total": 206,
+        "sensitive_chars_hidden": 204,
+        "extra_values": 10,
+        "extra_nonspace_chars": 77
+      },
+      "delta": {
+        "official_hidden": 1,
+        "fully_hidden_values": 0,
+        "sensitive_chars_hidden": 2,
+        "extra_values": 5,
+        "extra_nonspace_chars": 22
+      }
+    },
+    {
+      "shard": 13,
+      "inputs_sha256": "a0879090b24532b27d9d248550e6b53844920acad7e387c2e5899cda7fc2b7f3",
+      "labels": 7,
+      "qwen": {
+        "official_hidden": 7,
+        "official_total": 7,
+        "fully_hidden_values": 7,
+        "sensitive_chars_total": 137,
+        "sensitive_chars_hidden": 137,
+        "extra_values": 11,
+        "extra_nonspace_chars": 68
+      },
+      "gliner": {
+        "official_hidden": 7,
+        "official_total": 7,
+        "fully_hidden_values": 7,
+        "sensitive_chars_total": 137,
+        "sensitive_chars_hidden": 137,
+        "extra_values": 17,
+        "extra_nonspace_chars": 105
+      },
+      "delta": {
+        "official_hidden": 0,
+        "fully_hidden_values": 0,
+        "sensitive_chars_hidden": 0,
+        "extra_values": 6,
+        "extra_nonspace_chars": 37
+      }
+    },
+    {
+      "shard": 23,
+      "inputs_sha256": "1b3a8b317573484f4d163eaf5443d4b05fb1311817c55150afb9cc947fa83f02",
+      "labels": 11,
+      "qwen": {
+        "official_hidden": 11,
+        "official_total": 11,
+        "fully_hidden_values": 11,
+        "sensitive_chars_total": 188,
+        "sensitive_chars_hidden": 188,
+        "extra_values": 3,
+        "extra_nonspace_chars": 104
+      },
+      "gliner": {
+        "official_hidden": 11,
+        "official_total": 11,
+        "fully_hidden_values": 10,
+        "sensitive_chars_total": 188,
+        "sensitive_chars_hidden": 182,
+        "extra_values": 3,
+        "extra_nonspace_chars": 24
+      },
+      "delta": {
+        "official_hidden": 0,
+        "fully_hidden_values": -1,
+        "sensitive_chars_hidden": -6,
+        "extra_values": 0,
+        "extra_nonspace_chars": -80
+      }
+    },
+    {
+      "shard": 33,
+      "inputs_sha256": "9527ef29436018989b026814f486b76a121baceeec9d20145b751241fed0340c",
+      "labels": 12,
+      "qwen": {
+        "official_hidden": 10,
+        "official_total": 12,
+        "fully_hidden_values": 10,
+        "sensitive_chars_total": 157,
+        "sensitive_chars_hidden": 122,
+        "extra_values": 5,
+        "extra_nonspace_chars": 147
+      },
+      "gliner": {
+        "official_hidden": 12,
+        "official_total": 12,
+        "fully_hidden_values": 11,
+        "sensitive_chars_total": 157,
+        "sensitive_chars_hidden": 156,
+        "extra_values": 14,
+        "extra_nonspace_chars": 113
+      },
+      "delta": {
+        "official_hidden": 2,
+        "fully_hidden_values": 1,
+        "sensitive_chars_hidden": 34,
+        "extra_values": 9,
+        "extra_nonspace_chars": -34
+      }
+    },
+    {
+      "shard": 43,
+      "inputs_sha256": "60c6ee068364dfca8659034c4297e3eb7841cdd09db4f06bc3a0b57b079b1a05",
+      "labels": 21,
+      "qwen": {
+        "official_hidden": 21,
+        "official_total": 21,
+        "fully_hidden_values": 20,
+        "sensitive_chars_total": 268,
+        "sensitive_chars_hidden": 267,
+        "extra_values": 5,
+        "extra_nonspace_chars": 95
+      },
+      "gliner": {
+        "official_hidden": 21,
+        "official_total": 21,
+        "fully_hidden_values": 20,
+        "sensitive_chars_total": 268,
+        "sensitive_chars_hidden": 245,
+        "extra_values": 4,
+        "extra_nonspace_chars": 33
+      },
+      "delta": {
+        "official_hidden": 0,
+        "fully_hidden_values": 0,
+        "sensitive_chars_hidden": -22,
+        "extra_values": -1,
+        "extra_nonspace_chars": -62
+      }
+    },
+    {
+      "shard": 53,
+      "inputs_sha256": "cbaefe38ffa5c2d8ce4e18bf04fafdfe19ae4bed74b1ac018ddb56fd044a9b5d",
+      "labels": 16,
+      "qwen": {
+        "official_hidden": 15,
+        "official_total": 16,
+        "fully_hidden_values": 15,
+        "sensitive_chars_total": 213,
+        "sensitive_chars_hidden": 195,
+        "extra_values": 7,
+        "extra_nonspace_chars": 78
+      },
+      "gliner": {
+        "official_hidden": 16,
+        "official_total": 16,
+        "fully_hidden_values": 16,
+        "sensitive_chars_total": 213,
+        "sensitive_chars_hidden": 213,
+        "extra_values": 6,
+        "extra_nonspace_chars": 44
+      },
+      "delta": {
+        "official_hidden": 1,
+        "fully_hidden_values": 1,
+        "sensitive_chars_hidden": 18,
+        "extra_values": -1,
+        "extra_nonspace_chars": -34
+      }
+    },
+    {
+      "shard": 63,
+      "inputs_sha256": "114f0e4a231e41638efb125db84f79d26dcb786b645e4d18dc52c3dcf444ab9e",
+      "labels": 21,
+      "qwen": {
+        "official_hidden": 20,
+        "official_total": 21,
+        "fully_hidden_values": 20,
+        "sensitive_chars_total": 278,
+        "sensitive_chars_hidden": 270,
+        "extra_values": 1,
+        "extra_nonspace_chars": 37
+      },
+      "gliner": {
+        "official_hidden": 21,
+        "official_total": 21,
+        "fully_hidden_values": 21,
+        "sensitive_chars_total": 278,
+        "sensitive_chars_hidden": 278,
+        "extra_values": 6,
+        "extra_nonspace_chars": 49
+      },
+      "delta": {
+        "official_hidden": 1,
+        "fully_hidden_values": 1,
+        "sensitive_chars_hidden": 8,
+        "extra_values": 5,
+        "extra_nonspace_chars": 12
+      }
+    },
+    {
+      "shard": 73,
+      "inputs_sha256": "4aa24afaca06fb25b119cd5d4b05a3447241a86a40dc8ee3c2d7a48f69639289",
+      "labels": 35,
+      "qwen": {
+        "official_hidden": 30,
+        "official_total": 35,
+        "fully_hidden_values": 30,
+        "sensitive_chars_total": 460,
+        "sensitive_chars_hidden": 424,
+        "extra_values": 9,
+        "extra_nonspace_chars": 70
+      },
+      "gliner": {
+        "official_hidden": 35,
+        "official_total": 35,
+        "fully_hidden_values": 35,
+        "sensitive_chars_total": 460,
+        "sensitive_chars_hidden": 460,
+        "extra_values": 9,
+        "extra_nonspace_chars": 63
+      },
+      "delta": {
+        "official_hidden": 5,
+        "fully_hidden_values": 5,
+        "sensitive_chars_hidden": 36,
+        "extra_values": 0,
+        "extra_nonspace_chars": -7
+      }
+    },
+    {
+      "shard": 83,
+      "inputs_sha256": "8da944d7e2da8dc4d4120ddc0e3bbf2e81552d6c626637479d7e0534a9da7ae2",
+      "labels": 21,
+      "qwen": {
+        "official_hidden": 21,
+        "official_total": 21,
+        "fully_hidden_values": 21,
+        "sensitive_chars_total": 290,
+        "sensitive_chars_hidden": 290,
+        "extra_values": 10,
+        "extra_nonspace_chars": 107
+      },
+      "gliner": {
+        "official_hidden": 21,
+        "official_total": 21,
+        "fully_hidden_values": 21,
+        "sensitive_chars_total": 290,
+        "sensitive_chars_hidden": 290,
+        "extra_values": 11,
+        "extra_nonspace_chars": 91
+      },
+      "delta": {
+        "official_hidden": 0,
+        "fully_hidden_values": 0,
+        "sensitive_chars_hidden": 0,
+        "extra_values": 1,
+        "extra_nonspace_chars": -16
+      }
+    },
+    {
+      "shard": 93,
+      "inputs_sha256": "5b35012b2f77a0a35474c38f52e706c4ecb61c7a4e9217c440560f3ef8dadfc8",
+      "labels": 16,
+      "qwen": {
+        "official_hidden": 16,
+        "official_total": 16,
+        "fully_hidden_values": 16,
+        "sensitive_chars_total": 258,
+        "sensitive_chars_hidden": 258,
+        "extra_values": 4,
+        "extra_nonspace_chars": 125
+      },
+      "gliner": {
+        "official_hidden": 16,
+        "official_total": 16,
+        "fully_hidden_values": 16,
+        "sensitive_chars_total": 258,
+        "sensitive_chars_hidden": 258,
+        "extra_values": 15,
+        "extra_nonspace_chars": 134
+      },
+      "delta": {
+        "official_hidden": 0,
+        "fully_hidden_values": 0,
+        "sensitive_chars_hidden": 0,
+        "extra_values": 11,
+        "extra_nonspace_chars": 9
+      }
+    }
+  ],
+  "stats": {
+    "official_hidden": {
+      "sum": 10,
+      "positive": 5,
+      "zero": 5,
+      "negative": 0,
+      "leave_one_shard_out_min": 5,
+      "leave_one_shard_out_max": 10
+    },
+    "fully_hidden_values": {
+      "sum": 7,
+      "positive": 4,
+      "zero": 5,
+      "negative": 1,
+      "leave_one_shard_out_min": 2,
+      "leave_one_shard_out_max": 8
+    },
+    "sensitive_chars_hidden": {
+      "sum": 70,
+      "positive": 5,
+      "zero": 3,
+      "negative": 2,
+      "leave_one_shard_out_min": 34,
+      "leave_one_shard_out_max": 92
+    },
+    "extra_values": {
+      "sum": 35,
+      "positive": 6,
+      "zero": 2,
+      "negative": 2,
+      "leave_one_shard_out_min": 24,
+      "leave_one_shard_out_max": 36
+    },
+    "extra_nonspace_chars": {
+      "sum": -153,
+      "positive": 4,
+      "zero": 0,
+      "negative": 6,
+      "leave_one_shard_out_min": -190,
+      "leave_one_shard_out_max": -73
+    }
+  }
+}
