@@ -35,7 +35,7 @@ class OrdinalResolver(PatternResolver):
         super().__init__(strict=True)
         original = self._patterns
         matching = [p for p in original if p.rule == RULE]
-        if len(matching) != 1 or matching[0].regex.pattern.count(OLD) != 1:
+        if len(matching) != 1 or matching[0].regex.pattern.count(OLD) != 2:
             raise RuntimeError("Unexpected frozen rule")
         target = matching[0]
         refined = replace(target, regex=re.compile(
