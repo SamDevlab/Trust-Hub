@@ -1,6 +1,7 @@
 """Exercise the operator CLI only with invented local data."""
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -45,6 +46,8 @@ def test_actual_operator_mode(tmp_path, local_files):
     assert run.returncode == 0, run.stderr
     assert run.stdout.strip() == "Local aggregate report written."
     assert not run.stderr
+    if os.name == "posix":
+        assert stat.S_IMODE(out.stat().st_mode) == 0o600
     payload = out.read_text(encoding="utf-8")
     for marker in (MARKER, "invented.example", "The garden is quiet.", "test-1"):
         assert marker not in payload
@@ -117,3 +120,13 @@ def test_output_cannot_overwrite_input(local_files):
     run = invoke(docs, wrappers, docs)
     assert run.returncode == 1
     assert docs.read_bytes() == original
+
+
+def test_operator_preserves_literal_join_marker(tmp_path):
+    from frozen_defense_handoff import read_docs
+
+    docs = tmp_path / "synthetic.json"
+    value = [{"text": "A literal <join> marker.", "sensitive": []}]
+    docs.write_text(json.dumps(value), encoding="utf-8")
+    assert read_docs(docs) == value
+    assert read_docs(docs, decode_public_join=True)[0]["text"] == "A literal  marker."
