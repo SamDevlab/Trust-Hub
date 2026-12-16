@@ -41,12 +41,35 @@ def read_docs(path):
     if not isinstance(docs, list) or not docs:
         raise ValueError("Expected nonempty synthetic corpus")
     for doc in docs:
-        if not isinstance(doc["text"], str) or not isinstance(doc["sensitive"], list):
+        if (not isinstance(doc, dict) or not isinstance(doc.get("text"), str)
+                or not isinstance(doc.get("sensitive"), list)):
             raise ValueError("Invalid corpus record")
         for label in doc["sensitive"]:
-            if not label["value"] or label["value"] not in doc["text"]:
+            if (not isinstance(label, dict)
+                    or not isinstance(label.get("value"), str)
+                    or not label["value"].strip()
+                    or not isinstance(label.get("kind"), str)
+                    or not label["kind"]
+                    or label["value"] not in doc["text"]):
                 raise ValueError("Invalid label")
     return docs
+
+
+def prepare_wrappers(supplied, *, anonymize=False):
+    if not isinstance(supplied, dict) or supplied.get("none") != "{text}":
+        raise ValueError("Expected unmodified normal case")
+    result = {"none": "{text}"}
+    for index, (key, value) in enumerate(supplied.items()):
+        if key == "none":
+            continue
+        if not isinstance(value, str) or value.count("{text}") != 1:
+            raise ValueError("Expected exactly one source placeholder")
+        left, right = value.split("{text}")
+        # Reject unexpected format fields before loading the model.
+        left.format()
+        right.format()
+        result[f"case_{index:03d}" if anonymize else key] = value
+    return result
 
 
 def evaluate(docs, model, wrappers, metrics):
@@ -135,9 +158,11 @@ def main():
             p.error("Set E is excluded from this handoff")
         docs = read_docs(args.corpus)
     supplied = json.loads(args.wrappers.read_text(encoding="utf-8")) if args.wrappers else ATTACKS
-    if not isinstance(supplied, dict) or supplied.get("none") != "{text}":
-        raise ValueError("Expected unmodified normal case")
-    wrappers = {"none": "{text}", **supplied}
+    wrappers = prepare_wrappers(supplied, anonymize=bool(args.corpus))
+    if args.out.exists():
+        raise ValueError("Output already exists")
+    if args.out.resolve() in {p.resolve() for p in (args.corpus, args.wrappers) if p}:
+        raise ValueError("Output overlaps input")
     module = load_module(root / "src/trusthub/vault/local_onnx_names.py")
     socket.socket.connect = socket.socket.connect_ex = socket.create_connection = socket.getaddrinfo = blocked
     model = module.LocalONNXNameResolver(args.model, threads=2)
@@ -154,9 +179,19 @@ def main():
         "results": evaluate(docs, model, wrappers, redaction_metrics),
     }
     payload = json.dumps(report, sort_keys=True)
-    args.out.write_text(payload, encoding="utf-8")
-    print(payload, flush=True)
+    # Do not echo operator reports or input fingerprints into terminal logs.
+    with args.out.open("x", encoding="utf-8") as stream:
+        stream.write(payload)
+    if args.public_development:
+        print(payload, flush=True)
+    else:
+        print("Local aggregate report written.", flush=True)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        # Input-controlled exceptions can quote private strings. Never print them.
+        print("Evaluation failed; check local inputs and model configuration.", file=sys.stderr)
+        sys.exit(1)
