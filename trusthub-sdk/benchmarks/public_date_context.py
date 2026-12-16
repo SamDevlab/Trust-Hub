@@ -14,7 +14,7 @@ PUBLIC_LABEL = re.compile(
     r"(?i)\b(?:public(?:[ \t]+event|[ \t]+schedule|[ \t]+release|[ \t]+timetable)"
     r"|published[ \t]+schedule|release[ \t]+date|catalog(?:ue)?[ \t]+publication[ \t]+date)"
     r"(?:[ \t]+(?:is|on|starts[ \t]+on|scheduled[ \t]+for|will[ \t]+be[ \t]+on))?"
-    r"[ \t]*[:=]?[ \t]*$"
+    r"[ \t]*[:=]?[ \t]*\Z"
 )
 PRIVATE_CONTEXT = re.compile(
     r"(?i)\b(?:birth|born|birthday|dob|card|visa|mastercard|amex|cvv2?|cvc2?|"
@@ -55,7 +55,7 @@ def probes():
     ):
         start=text.index(word)
         f=Finding(start,start+len(word),"DATE","day-and-month")
-        assert (f not in select(text,[],[f],"public-date"))==drop
+        assert (f not in select(text,[],[f],"public-date"))==drop, (text, drop)
         assert f in select(text,[f],[f],"public-date")
         assert f in select(text,[],[f],"strict")
     print("CP280 public date context probes passed",flush=True)
