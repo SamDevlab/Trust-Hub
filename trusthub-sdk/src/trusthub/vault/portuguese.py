@@ -104,9 +104,8 @@ class PortugueseStructuredResolver:
                 if kind == "DOB" and not _valid_birth_date(match):
                     continue
                 finding = Finding(*match.span("value"), kind, rule)
-                if finding not in seen:
-                    seen.add(finding)
-                    yield finding
+                seen.add(finding)
+        yield from sorted(seen, key=lambda f: (f.start, f.end, f.kind, f.rule))
 
     def classify_fields(self, paths: Sequence[str]) -> Mapping[str, str]:
         return {}
