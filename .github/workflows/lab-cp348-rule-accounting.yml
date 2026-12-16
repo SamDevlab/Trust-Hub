@@ -1,0 +1,44 @@
+name: CP348 numeric rule overlap
+on:
+  push:
+    branches: [lab/cp348-numeric-rule-accounting]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 84335c83b4b437ca3afbf83e73929860d34f6a5d
+          path: lab-reference
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e './trusthub-sdk[gateway,dev]' onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5
+      - uses: actions/download-artifact@v4
+        with:
+          name: cp206-verified-gliner-runtime
+          run-id: 49527726052
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/gliner
+      - name: Numeric rule aggregate accounting
+        run: python trusthub-sdk/benchmarks/cp348_numeric_rule_accounting.py --reference lab-reference/trusthub-sdk --model "${{ runner.temp }}/gliner/ort-embedding16" --out "${{ runner.temp }}/cp348.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cp348-rule-accounting
+          path: ${{ runner.temp }}/cp348.json
+          retention-days: 7
