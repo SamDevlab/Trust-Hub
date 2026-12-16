@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import re
 import socket
 import statistics
@@ -36,8 +37,9 @@ def load_module(path):
     return module
 
 
-def read_docs(path):
-    docs = json.loads(path.read_text(encoding="utf-8").replace("<join>", ""))
+def read_docs(path, *, decode_public_join=False):
+    raw = path.read_text(encoding="utf-8")
+    docs = json.loads(raw.replace("<join>", "") if decode_public_join else raw)
     if not isinstance(docs, list) or not docs:
         raise ValueError("Expected nonempty synthetic corpus")
     for doc in docs:
@@ -147,7 +149,7 @@ def main():
     from lab_defensive_metrics import redaction_metrics
     from fool_the_detector import ATTACKS
     if args.public_development:
-        docs = [doc for key in "abcd" for doc in read_docs(root / "benchmarks" / "corpus" / f"set_{key}.json")]
+        docs = [doc for key in "abcd" for doc in read_docs(root / "benchmarks" / "corpus" / f"set_{key}.json", decode_public_join=True)]
         if len(docs) != 400:
             raise ValueError("Development corpus mismatch")
         docs = docs[3::10]
@@ -180,7 +182,8 @@ def main():
     }
     payload = json.dumps(report, sort_keys=True)
     # Do not echo operator reports or input fingerprints into terminal logs.
-    with args.out.open("x", encoding="utf-8") as stream:
+    fd = os.open(args.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
         stream.write(payload)
     if args.public_development:
         print(payload, flush=True)
